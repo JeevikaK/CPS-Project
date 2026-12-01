@@ -20,6 +20,7 @@ python3 -m unittest discover -s tests -v
 python3 -m aeb_falsification.diversity_demo
 python3 -m aeb_falsification.experiment_runner --budget 100 --seeds 10
 python3 -m aeb_falsification.analysis experiment_results/archive_guided --output-dir experiment_results/latest/analysis
+python3 -m aeb_falsification.failure_causes experiment_results/archive_guided/failures.json --output-dir experiment_results/latest/failure_causes
 ```
 
 The current scope uses a reproducible one-dimensional simulator; CARLA is not required. See `aeb_falsification/README.md` for model assumptions, safety definitions, and validation.
@@ -46,6 +47,15 @@ Holm-adjusted p-values over all tests, rank-biserial effect size), `results_tabl
 failure count as budget + 1 simulations to first failure. Use `--reference` to change
 the comparison method. Existing non-empty output folders are not overwritten unless
 `--overwrite` is given.
+
+## Failure causes
+
+`aeb_falsification.failure_causes` re-simulates each saved failure with one condition
+removed at a time (delay, noise, low friction) and labels the cause: the single
+condition whose removal makes the run safe, "friction + delay" when removing either
+works, "other combination", or "controller" when it fails even with ideal conditions.
+It writes `failure_causes.csv`, `cause_summary.csv`, `cause_breakdown.png` and
+`unsafe_region.png`. Same overwrite rule as the analysis script.
 
 The older top-level experiment results were rerun after the environment corrections with 100 simulations per method and seeds 0–9. Previous results are preserved in `experiment_results/before_environment_fixes/`.
 

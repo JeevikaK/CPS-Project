@@ -1,0 +1,86 @@
+{
+ "seeds": [
+  7000,
+  7001,
+  7002,
+  7003,
+  7004,
+  7005,
+  7006,
+  7007,
+  7008,
+  7009,
+  7010,
+  7011,
+  7012,
+  7013,
+  7014,
+  7015,
+  7016,
+  7017,
+  7018,
+  7019,
+  7020,
+  7021,
+  7022,
+  7023,
+  7024,
+  7025,
+  7026,
+  7027,
+  7028,
+  7029
+ ],
+ "budget": 100,
+ "methods": [
+  "random",
+  "robustness_guided",
+  "diversity_aware",
+  "archive_cma"
+ ],
+ "sweeps": {
+  "minimum_ttc": [
+   0.5,
+   0.75,
+   1.0,
+   1.25,
+   1.5
+  ],
+  "resume_distance": [
+   5.0,
+   7.5,
+   10.0,
+   15.0,
+   20.0
+  ],
+  "dt": [
+   0.01,
+   0.025,
+   0.05,
+   0.1
+  ]
+ },
+ "defaults": {
+  "dt": 0.05,
+  "horizon": 10.0,
+  "target_speed": 15.0,
+  "warning_ttc": 3.0,
+  "emergency_ttc": 1.5,
+  "minimum_ttc": 1.0,
+  "minimum_separation": 2.0,
+  "resume_distance": 10.0,
+  "collision_distance": 0.0,
+  "maximum_acceleration": 2.0,
+  "normal_braking": -4.0,
+  "emergency_braking": -8.0,
+  "maximum_sensor_delay": 0.5,
+  "distance_scale": 1.0,
+  "ttc_scale": 1.0
+ },
+ "bootstrap_resamples": 10000,
+ "versions": {
+  "cma": "4.6.0",
+  "numpy": "2.5.5",
+  "matplotlib": "3.11.2"
+ }
+}

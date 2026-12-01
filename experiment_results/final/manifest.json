@@ -1,0 +1,77 @@
+{
+ "seeds": [
+  2000,
+  2001,
+  2002,
+  2003,
+  2004,
+  2005,
+  2006,
+  2007,
+  2008,
+  2009,
+  2010,
+  2011,
+  2012,
+  2013,
+  2014,
+  2015,
+  2016,
+  2017,
+  2018,
+  2019,
+  2020,
+  2021,
+  2022,
+  2023,
+  2024,
+  2025,
+  2026,
+  2027,
+  2028,
+  2029
+ ],
+ "budgets": [
+  100,
+  300,
+  1000
+ ],
+ "methods": [
+  "random",
+  "robustness_guided",
+  "diversity_aware",
+  "archive_cma"
+ ],
+ "statistics_references": [
+  "diversity_aware",
+  "archive_cma"
+ ],
+ "sensitivity_included": true,
+ "simulation": {
+  "dt": 0.05,
+  "horizon": 10.0,
+  "target_speed": 15.0,
+  "warning_ttc": 3.0,
+  "emergency_ttc": 1.5,
+  "minimum_ttc": 1.0,
+  "minimum_separation": 2.0,
+  "resume_distance": 10.0,
+  "collision_distance": 0.0,
+  "maximum_acceleration": 2.0,
+  "normal_braking": -4.0,
+  "emergency_braking": -8.0,
+  "maximum_sensor_delay": 0.5,
+  "distance_scale": 1.0,
+  "ttc_scale": 1.0
+ },
+ "noise_seed": "per_evaluation",
+ "git": {
+  "commit": "467a39746badfe46f310c80132fa8f19ec0a728f",
+  "uncommitted_changes": false
+ },
+ "versions": {
+  "cma": "4.6.0",
+  "numpy": "2.5.5",
+  "matplotlib": "3.11.2"
+ }
+}

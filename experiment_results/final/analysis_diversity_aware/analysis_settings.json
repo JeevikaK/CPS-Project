@@ -1,0 +1,19 @@
+{
+ "inputs": [
+  "experiment_results/final/runs/budget_100",
+  "experiment_results/final/runs/budget_300",
+  "experiment_results/final/runs/budget_1000"
+ ],
+ "reference": "diversity_aware",
+ "bootstrap_resamples": 10000,
+ "bootstrap_seed": 0,
+ "confidence": 0.95,
+ "ci_method": "percentile bootstrap of the mean",
+ "test": "two-sided Wilcoxon signed-rank, paired by seed, zero differences dropped",
+ "multiple_comparisons": "Holm over all paired tests in paired_tests.csv",
+ "censoring": "first_failure_evaluation = budget + 1 when no failure was found",
+ "versions": {
+  "numpy": "2.5.5",
+  "matplotlib": "3.11.2"
+ }
+}

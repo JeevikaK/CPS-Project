@@ -1,0 +1,85 @@
+{
+ "budget_per_method_per_seed": 100,
+ "seeds": [
+  2000,
+  2001,
+  2002,
+  2003,
+  2004,
+  2005,
+  2006,
+  2007,
+  2008,
+  2009,
+  2010,
+  2011,
+  2012,
+  2013,
+  2014,
+  2015,
+  2016,
+  2017,
+  2018,
+  2019,
+  2020,
+  2021,
+  2022,
+  2023,
+  2024,
+  2025,
+  2026,
+  2027,
+  2028,
+  2029
+ ],
+ "methods": [
+  "random",
+  "robustness_guided",
+  "diversity_aware",
+  "archive_cma"
+ ],
+ "simulation": {
+  "dt": 0.05,
+  "horizon": 10.0,
+  "target_speed": 15.0,
+  "warning_ttc": 3.0,
+  "emergency_ttc": 1.5,
+  "minimum_ttc": 1.0,
+  "minimum_separation": 2.0,
+  "resume_distance": 10.0,
+  "collision_distance": 0.0,
+  "maximum_acceleration": 2.0,
+  "normal_braking": -4.0,
+  "emergency_braking": -8.0,
+  "maximum_sensor_delay": 0.5,
+  "distance_scale": 1.0,
+  "ttc_scale": 1.0
+ },
+ "bounds": {
+  "ego_speed": [
+   8.0,
+   20.0
+  ],
+  "pedestrian_distance": [
+   8.0,
+   80.0
+  ],
+  "pedestrian_speed": [
+   0.0,
+   2.0
+  ],
+  "road_friction": [
+   0.35,
+   1.0
+  ],
+  "sensor_delay": [
+   0.0,
+   0.5
+  ],
+  "sensor_noise_std": [
+   0.0,
+   1.0
+  ]
+ },
+ "noise_seed": "per_evaluation"
+}

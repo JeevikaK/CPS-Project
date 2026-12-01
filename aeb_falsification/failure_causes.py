@@ -150,7 +150,8 @@ def plot_breakdown(records: list[CauseRecord], path: Path) -> None:
     types = sorted({r.failure_type for r in records})
     bars = [("All methods", records)]
     bars += [(method_style(m, methods)[0], [r for r in records if r.method == m]) for m in methods]
-    bars += [(t.replace("_", " ").capitalize(), [r for r in records if r.failure_type == t]) for t in types]
+    bars += [(t.replace("_", " ").capitalize().replace("ttc", "TTC"),
+              [r for r in records if r.failure_type == t]) for t in types]
     fig, axis = plt.subplots(figsize=(9, 0.55 * len(bars) + 1.8))
     y = np.arange(len(bars))[::-1]
     left = np.zeros(len(bars))

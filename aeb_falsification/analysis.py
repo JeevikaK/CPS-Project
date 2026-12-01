@@ -444,6 +444,7 @@ def plot_curves(curves: dict[int, dict[str, np.ndarray]], resamples: int, seed: 
     alpha = (1 - CONFIDENCE) / 2
     for axis, budget in zip(axes.flat, budgets):
         methods = method_order(curves[budget])
+        ends = []
         for method in methods:
             name, color, _ = method_style(method, methods)
             values = curves[budget][method]
@@ -452,20 +453,34 @@ def plot_curves(curves: dict[int, dict[str, np.ndarray]], resamples: int, seed: 
             low, high = _curve_ci(values, resamples, rng, alpha)
             axis.plot(x, mean, color=color, linewidth=2, label=name)
             axis.fill_between(x, low, high, color=color, alpha=0.15, linewidth=0)
-            axis.annotate(name, (x[-1], mean[-1]), xytext=(4, 0), textcoords="offset points",
-                          va="center", fontsize=9, color="#333333")
+            ends.append((mean[-1], name, x[-1]))
+        _direct_labels(axis, ends)
         axis.set_title(f"{budget} simulations per run (n = {values.shape[0]} seeds)", fontsize=11)
         axis.set_xlabel("Simulations used")
         axis.set_ylabel("Distinct failure categories")
-        axis.set_xlim(1, budget * 1.18)
+        axis.set_xlim(1, budget * 1.3)
+        axis.set_xticks([t for t in axis.get_xticks() if 0 <= t <= budget])
         axis.grid(alpha=0.2)
         axis.spines[["top", "right"]].set_visible(False)
-        axis.legend(frameon=False, loc="upper left")
+    handles, labels = axes.flat[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", ncol=len(labels), frameon=False)
     fig.text(0.5, 0.01, f"Line = mean over seeds, band = {CONFIDENCE:.0%} bootstrap CI of the mean.",
              ha="center", fontsize=9)
-    fig.tight_layout(rect=(0, 0.05, 1, 1))
+    fig.tight_layout(rect=(0, 0.05, 1, 0.92))
     fig.savefig(path, dpi=180)
     plt.close(fig)
+
+
+def _direct_labels(axis, ends: list[tuple[float, str, float]], min_gap: float = 0.07) -> None:
+    """Label line ends, pushing labels apart so they never overlap."""
+    low, high = axis.get_ylim()
+    gap = min_gap * (high - low)
+    placed: list[float] = []
+    for y, _, _ in sorted(ends):
+        placed.append(max(y, placed[-1] + gap) if placed else y)
+    for (y, name, x), label_y in zip(sorted(ends), placed):
+        axis.annotate(name, (x, y), xytext=(x * 1.015, label_y), textcoords="data",
+                      va="center", fontsize=9, color="#333333")
 
 
 def _curve_ci(values: np.ndarray, resamples: int, rng, alpha: float, chunk: int = 1000):

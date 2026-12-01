@@ -23,6 +23,7 @@ python3 -m aeb_falsification.ablation   # archive ablation (same CMA-ES with/wit
 python3 -m aeb_falsification.analysis experiment_results/archive_guided --output-dir experiment_results/latest/analysis
 python3 -m aeb_falsification.failure_causes experiment_results/archive_guided/failures.json --output-dir experiment_results/latest/failure_causes
 python3 -m aeb_falsification.sensitivity --output-dir experiment_results/latest/sensitivity
+python3 -m aeb_falsification.final_results   # final runs + all Task 2 tables and plots (after the settings freeze)
 ```
 
 The current scope uses a reproducible one-dimensional simulator; CARLA is not required. See `aeb_falsification/README.md` for model assumptions, safety definitions, and validation.
@@ -66,6 +67,16 @@ step one at a time, reruns random, CMA-ES, diversity-aware and archive-guided CM
 seeds 7000–7029 (budget 100), and reports whether the archive methods' gain over their
 non-archive counterparts holds at each setting. It writes `sensitivity.md`,
 `sensitivity.png` and CSV tables. Same overwrite rule as the analysis script.
+
+## Final results (one command)
+
+`aeb_falsification.final_results` runs random, CMA-ES, diversity-aware and
+archive-guided CMA-ES on seeds 2000–2029 at 100, 300 and 1000 simulations, then
+regenerates every Task 2 table and plot into `experiment_results/final/`: run data,
+statistics (one folder per archive method as reference), failure causes per budget,
+the sensitivity sweep, and `manifest.json` with the git commit used. Run it only
+after the settings freeze. Use `--seed-start`, `--seeds` and `--budgets` for a trial
+run on other seeds. Same overwrite rule as the analysis script.
 
 The older top-level experiment results were rerun after the environment corrections with 100 simulations per method and seeds 0–9. Previous results are preserved in `experiment_results/before_environment_fixes/`.
 

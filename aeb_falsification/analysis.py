@@ -49,8 +49,9 @@ METHOD_STYLES: dict[str, tuple[str, str, str]] = {
     "random": ("Random", "#377eb8", "o"),
     "robustness_guided": ("CMA-ES", "#e68613", "s"),
     "diversity_aware": ("Diversity-aware", "#36945d", "D"),
+    "archive_cma": ("Archive-guided CMA-ES", "#6a4ce2", "^"),
 }
-EXTRA_STYLES = (("#6a4ce2", "^"), ("#ee7fac", "v"), ("#008a17", "P"))
+EXTRA_STYLES = (("#ee7fac", "v"), ("#008a17", "P"), ("#f2a600", "X"))
 
 
 @dataclass(frozen=True)

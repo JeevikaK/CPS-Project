@@ -26,6 +26,12 @@ Archive mutation found the widest range of failures. CMA-ES found the most sever
 
 ![Results overview](experiment_results/final/overview.png)
 
+## Replay
+
+![AEB simulation replay](experiment_results/final/replay.gif)
+
+[Open the replay separately](experiment_results/final/replay.gif)
+
 ## Validation and demo
 
 - 83 automated tests pass.

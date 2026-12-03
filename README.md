@@ -24,6 +24,7 @@ python3 -m aeb_falsification.analysis experiment_results/archive_guided --output
 python3 -m aeb_falsification.failure_causes experiment_results/archive_guided/failures.json --output-dir experiment_results/latest/failure_causes
 python3 -m aeb_falsification.sensitivity --output-dir experiment_results/latest/sensitivity
 python3 -m aeb_falsification.final_results   # final runs + all Task 2 tables and plots (after the settings freeze)
+python3 -m aeb_falsification.validation_demo  # Task 3: validate representative failures + demo video
 ```
 
 The current scope uses a reproducible one-dimensional simulator; CARLA is not required. See `aeb_falsification/README.md` for model assumptions, safety definitions, and validation.
@@ -143,3 +144,13 @@ methods). Previously one seed was reused for a whole run, so every simulation sa
 same noise sequence. Pass `noise="fixed"` for the old behaviour. Saved scenarios carry
 their seed, so replay is unaffected. `experiment_results/task1_defaults/` is the
 three-method comparison rerun with these defaults.
+
+## Validation and demo (Task 3)
+
+`aeb_falsification.validation_demo` picks ten saved failures from the final runs (the
+most severe per failure type and cause) plus three safe near misses. It replays each
+one, re-simulates it with its cause removed, checks the outcome against a kinematic
+hand calculation, and renders `demo.mp4` (or `demo.gif` without ffmpeg; `pip install
+imageio-ffmpeg` provides one). Results are in `experiment_results/validation_demo/`
+and the write-up in `report/validation_limitations_future.md`. CARLA was not run: it
+needs Linux or Windows with a dedicated GPU. Same overwrite rule as the analysis script.

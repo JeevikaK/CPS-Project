@@ -26,6 +26,30 @@ Archive mutation found the widest range of failures. CMA-ES found the most sever
 
 ![Results overview](experiment_results/final/overview.png)
 
+## Interactive 2D viewer
+
+Download [viewer/index.html](viewer/index.html) and open it in your browser.
+It works offline as a single file. GitHub shows its source, so download the file
+rather than using the GitHub preview.
+
+- Choose **Category → Testing method → Example**.
+- Categories: Safe encounters, Collisions, Unsafe separation, and Unsafe TTC.
+- Play/Pause, reset, step through samples, or drag the time slider.
+- Watch live speed, separation, TTC, and braking mode.
+- Expand **Scenario details and filters** or **Distance chart** when needed.
+
+There are 37 actual simulated trajectories: 36 verified failure replays and a safe
+evaluation reconstructed from a final random-testing run. The point positions
+define contact; silhouettes are illustrative. Collision states freeze after contact.
+
+Rebuild the viewer from the final results:
+
+```bash
+python -m aeb_falsification.viewer
+```
+
+See [viewer instructions](viewer/README.md) for details.
+
 ## Replay
 
 ![AEB simulation replay](experiment_results/final/replay.gif)
@@ -34,7 +58,7 @@ Archive mutation found the widest range of failures. CMA-ES found the most sever
 
 ## Validation and demo
 
-- 83 automated tests pass.
+- 86 automated Python tests pass, plus viewer control checks.
 - 7,492 saved failures replayed with zero mismatches.
 - [Replay video](experiment_results/final/replay.gif)
 - [Final results](experiment_results/final/)
@@ -56,6 +80,7 @@ python -m aeb_falsification \
   --scenario aeb_falsification/example_scenario.json
 
 python -m unittest discover -s tests -v
+node tests/viewer-controls.cjs
 python -m aeb_falsification.final_results
 ```
 
@@ -69,4 +94,4 @@ python -m aeb_falsification.visual_replay \
 
 ## Scope
 
-The simulator, search methods, archive, experiments, replay, and analysis are implemented. CARLA integration and a full UI are optional future work.
+The simulator, search methods, archive, experiments, replay, analysis, and interactive 2D viewer are implemented. CARLA integration is optional future work.

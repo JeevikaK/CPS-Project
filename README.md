@@ -90,7 +90,7 @@ Complete populations update the mean, covariance, and step size; if the optimize
 stops early, it restarts within the remaining budget. Seeds use a local NumPy
 generator, including seed 0, without changing global random state.
 
-It also restarts when stuck: when the generation-median fitness has not improved
+It also restarts when stuck: when the rolling median of recent generation-median fitness values has not improved
 (relative tolerance 1e-3) for 4 complete generations, or when all step sizes are
 below 1e-3. `search/cma_es.py` holds this optimizer; `robustness_guided_search` is
 its no-archive configuration.
@@ -143,3 +143,17 @@ methods). Previously one seed was reused for a whole run, so every simulation sa
 same noise sequence. Pass `noise="fixed"` for the old behaviour. Saved scenarios carry
 their seed, so replay is unaffected. `experiment_results/task1_defaults/` is the
 three-method comparison rerun with these defaults.
+
+
+### Restart correction after the final experiment freeze
+
+The stall check now smooths generation medians over a rolling window of up to
+four generations before comparing with its best value. A single lucky generation
+could previously interrupt an otherwise converging search. Both plain CMA-ES and
+archive-guided CMA-ES use the corrected rule; budget accounting is unchanged.
+The plateau and convergence tests exercise both behaviors.
+
+Saved experiments and report tables were generated with the earlier rule. They
+remain historical results and have not been regenerated for this correction.
+Rerun the ablation and final pipeline before attributing those numbers to the
+corrected implementation.

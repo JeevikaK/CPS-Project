@@ -1,3 +1,5 @@
+> Revision note: the smoothed stall rule below was corrected after the saved final experiments. Those tables use the earlier unsmoothed rule; rerun the experiments before presenting them as results of this revision.
+
 # Method
 
 ## Falsification problem
@@ -58,8 +60,8 @@ The budget counts simulator calls exactly. A final partial generation is simulat
 not used to update the strategy.
 
 CMA-ES converges to one region, so we restart it when it gets stuck. After each
-complete generation, we compare that generation's median fitness with the best
-median seen so far in the current run. A generation counts as stalled if it does not
+complete generation, we compute a rolling median of up to four recent generation
+medians and compare it with the best smoothed value seen since the current start. A generation counts as stalled if it does not
 improve on that best by at least $10^{-3}$ times its magnitude. The optimizer
 restarts within the remaining budget when any of these holds:
 
@@ -70,7 +72,7 @@ restarts within the remaining budget when any of these holds:
 We use the median rather than the best sample because a converging search keeps
 lowering its median even in generations where no single sample beats the incumbent.
 On a convex quadratic, a best-sample rule restarted runs that were still converging.
-The median rule stays quiet there but fires on plateaus such as the saturated
+The smoothed median rule stays quiet there but fires on plateaus such as the saturated
 maximum-impact corner of $X$. Without archive guidance, each restart draws a uniform
 random mean with $\sigma_0 = 0.2$.
 

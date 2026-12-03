@@ -1,4 +1,4 @@
-> Revision note: the smoothed stall rule below was corrected after the saved final experiments. Those tables use the earlier unsmoothed rule; rerun the experiments before presenting them as results of this revision.
+> Revision note: ablation and final results have been regenerated with the corrected smoothed stall rule (algorithm commit bbb73d2). Evaluation seeds were reused for this correction.
 
 # Method
 
@@ -142,7 +142,7 @@ references.
 
 Each arm runs on 30 seeds (6000–6029) at budgets of 100 and 300 simulations.
 Settings were chosen on separate tuning seeds (5000–5029) and frozen before these runs.
-Seeds 2000–2029 remain unused for the project's final comparison. Per run we record:
+Seeds 2000–2029 were reserved for the project's final comparison and have now been rerun after the restart correction. Per run we record:
 
 - failure coverage;
 - worst impact speed (km/h, 0 if no collision);
@@ -167,7 +167,6 @@ python -m aeb_falsification.ablation --noise per_evaluation fixed --output-dir e
 The simulator is one-dimensional, the pedestrian moves longitudinally only, and
 friction acts as a braking multiplier, not as a tyre model. Requirements are
 monitored at sample times; collision contact is also detected within each step.
-CMA-ES trajectories are bit-reproducible on one platform. Across platforms they drift
-after the first covariance update because of floating-point differences in linear
-algebra. Random search, the mutation search, and the replay of saved failures
+CMA-ES trajectories are reproducible in a fixed numerical environment. Across
+platforms or numerical backends they may drift because of floating-point differences. Random search, the mutation search, and the replay of saved failures
 reproduce exactly.

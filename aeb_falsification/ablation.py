@@ -208,7 +208,7 @@ def run_ablation(
         "noise_modes": list(noise_modes),
         "reseeds_per_failure": reseeds,
         "arms": {arm: {"label": ARMS[arm][0], "options": ARMS[arm][1]} for arm in arms},
-        "cma": {"sigma0": 0.2, "restart_sigma": 0.15, "stall_generations": 4, "stall_statistic": "generation median",
+        "cma": {"sigma0": 0.2, "restart_sigma": 0.15, "stall_generations": 4, "stall_statistic": "rolling median of up to stall_generations generation medians",
                 "stall_tolerance_relative": 1e-3, "min_step": 1e-3, "restart_exploration": 0.3,
                 "coordinates": "normalized [0, 1]"},
         "simulation": asdict(SimulationConfig()),

@@ -1,353 +1,111 @@
-# Experiments and Results
-
-## Research question
-
-Can diversity-aware falsification discover more distinct and more severe AEB failure
-modes than random testing and robustness-only search, under the same simulation
-budget?
+# Experiments and Results — corrected restart rule
 
 ## Experimental setup
 
-**Methods.** We compare four methods, described in the Method section:
+Four methods are compared with exactly 100, 300 and 1,000 simulator calls per run, on seeds 2000–2029 (30 runs per method). The final comparison contains 168,000 search simulations. Counterfactual replays and sensitivity runs are additional calls.
 
-| Method | Search | Uses the failure archive |
-|---|---|:-:|
-| Random | uniform sampling of $X$ | – |
-| CMA-ES | robustness-guided CMA-ES with stall restarts | – |
-| Diversity-aware | archive mutation search | ✓ |
-| Archive-guided CMA-ES | CMA-ES + novelty fitness + archive-seeded restarts | ✓ |
+These are corrected reruns of the original final evaluation seeds after a bug fix, not a new untouched evaluation set. The restart correction smooths recent population medians before declaring a stall. No archive bonus or search-space tuning was performed in this rerun. The generating commit and numerical library versions are recorded in `experiment_results/final/manifest.json`.
 
-Each archive method has a natural baseline without the archive: diversity-aware
-against random, archive-guided CMA-ES against CMA-ES. Comparing each pair isolates
-the archive's contribution from the choice of optimizer.
+The model remains a one-dimensional longitudinal encounter, with a 10 s horizon, 0.05 s time step, minimum TTC of 1.0 s, minimum separation of 2 m, and brake resume distance of 10 m. Each simulation has its own reproducible noise seed. All methods share the simulator, bounds, score and archive categories. The two CMA-ES arms share the corrected optimizer; archive guidance is their controlled difference. Archive mutation is a separate search strategy.
 
-**Budgets and seeds.** Every method gets exactly the same number of simulator calls
-per run: 100, 300 or 1000. Each method runs once per seed on 30 seeds, 2000–2029.
-Seeds were kept apart by purpose so that no result is evaluated on the seeds used to
-build or tune it:
+## Metrics and statistics
 
-| Seeds | Used for |
-|---|---|
-| 0–9, 1000–1029, 3000–3029, 4000–4029 | development of the simulator and searches |
-| 5000–5029 | tuning the archive-guided CMA-ES settings |
-| 6000–6029 | archive ablation |
-| 7000–7029 | sensitivity analysis (this section) |
-| **2000–2029** | **final comparison (this section); unused until the settings freeze** |
+Coverage counts distinct failure-only archive cells: outcome, severity bin, friction region and sensor region. These categories are not independently proven causal mechanisms. Worst impact is the maximum ego speed at first contact within a run, in km/h (0 if no collision). The search score is severity-aware: aggregate safety robustness before collision, and -10 minus impact speed in m/s at collision.
 
-**Frozen settings.** All simulator, controller and search parameters were frozen
-before the final runs. The simulation uses $\Delta t = 0.05$ s, a 10 s horizon, a TTC
-limit of 1.0 s, a 2 m minimum separation and a 10 m brake resume distance. Sensor
-noise uses one seed per simulation. The search and simulator code is the Task 1 code
-as merged (commit `31b45f7`), unchanged. The final results were produced at commit
-`467a397` with no uncommitted changes, as recorded in
-`experiment_results/final/manifest.json`.
+Tables report means and 95% percentile-bootstrap confidence intervals over 30 seeds (10,000 resamples). Paired comparisons use Wilcoxon signed-rank tests and Holm correction across each 45-test analysis table. Bootstrap mean-difference intervals and signed-rank tests describe different aspects of the paired differences; a CI excluding zero need not imply a significant Holm-adjusted p-value. See the generated tables for the full analysis.
 
-**Reproducing.** One command reruns every experiment in this section and regenerates
-all tables and figures:
+## Failure coverage
 
-```bash
-python -m aeb_falsification.final_results
-```
-
-## Metrics
-
-Per run we record:
-
-- **Failure coverage:** the number of distinct archive cells reached (Method,
-  "Failure archive"). This is our measure of failure diversity.
-- **Worst impact speed:** the highest ego speed at first contact over the run, in
-  km/h; 0 if the run has no collision.
-- **Violations and collisions:** how many of the run's simulations violate any
-  requirement, and how many collide.
-- **Simulations to first failure:** the index of the first violating simulation. A
-  run that never fails is recorded as budget + 1 (censored), which is conservative.
-
-## Statistical analysis
-
-For each method and budget we report the mean over the 30 seeds with a 95%
-percentile-bootstrap confidence interval (10,000 resamples).
-
-Methods are compared in pairs on the same seeds. For each pair we report the mean
-paired difference with its bootstrap CI and a two-sided Wilcoxon signed-rank test.
-Zero differences are dropped. The p-value is exact when there are no ties (up to 50
-pairs) or by enumeration of sign flips (up to 13 pairs with ties); otherwise it uses
-the normal approximation with tie correction. Effect size is the matched-pairs
-rank-biserial correlation $r \in [-1, 1]$. Holm's correction controls the
-family-wise error across all tests in one comparison table (every metric, budget and
-opponent). The implementation matches SciPy's `wilcoxon` and `bootstrap`.
-
-The ablation in the Method section uses a sign-flip permutation test instead. Both
-are paired, distribution-free tests of the same hypothesis, so the conclusions are
-comparable.
-
-## Results
-
-All numbers are means over the 30 final seeds with 95% bootstrap CIs. Full tables are
-in `experiment_results/final/analysis_diversity_aware/results_table.md` and
-`analysis_archive_cma/results_table.md`.
-
-### Failure diversity
-
-Mean failure coverage (distinct archive cells) [95% CI]:
-
-| Method | 100 simulations | 300 simulations | 1000 simulations |
+| Method | 100 simulations | 300 simulations | 1,000 simulations |
 |---|---:|---:|---:|
 | Random | 13.9 [13.0, 14.7] | 21.6 [20.7, 22.5] | 29.1 [28.6, 29.6] |
-| CMA-ES | 11.4 [10.3, 12.5] | 16.6 [15.1, 18.0] | 22.8 [21.8, 24.0] |
-| Diversity-aware | **16.4** [15.6, 17.3] | **25.3** [24.2, 26.3] | **33.2** [32.8, 33.6] |
-| Archive-guided CMA-ES | 13.3 [11.7, 14.8] | 20.6 [18.9, 22.2] | 27.6 [26.3, 28.8] |
+| CMA-ES | 11.5 [10.7, 12.3] | 14.5 [13.1, 16.0] | 23.3 [22.1, 24.6] |
+| Archive mutation | 16.4 [15.6, 17.3] | 25.3 [24.2, 26.3] | 33.2 [32.8, 33.6] |
+| Archive-guided CMA-ES | 14.3 [13.1, 15.4] | 20.1 [18.5, 21.8] | 26.4 [25.0, 27.8] |
 
-Figure: coverage against simulations used
-(`analysis_diversity_aware/coverage_curve_ci.png`).
+## Worst impact speed (km/h)
 
-Diversity-aware search reaches the most failure cells at every budget, and its lead
-grows with the budget: 2.6 cells more than random at 100 simulations and 4.1 at 1000,
-and 5.0 to 10.4 more than CMA-ES. Its curve separates from the others after about
-20 simulations and stays above them. CMA-ES reaches the fewest cells at every budget,
-because it converges on one severe region. Archive-guided CMA-ES recovers part of
-that gap, reaching 1.9 to 4.8 more cells than CMA-ES, but stays at or slightly below
-random search.
-
-### Severity
-
-Mean worst impact speed per run (km/h):
-
-| Method | 100 | 300 | 1000 |
+| Method | 100 simulations | 300 simulations | 1,000 simulations |
 |---|---:|---:|---:|
-| Random | 38.1 | 40.6 | 42.6 |
-| CMA-ES | **43.3** | **46.2** | **47.3** |
-| Diversity-aware | 42.8 | 45.1 | 46.4 |
-| Archive-guided CMA-ES | 41.9 | 45.7 | **47.3** |
+| Random | 38.1 [37.1, 39.0] | 40.6 [39.9, 41.3] | 42.6 [42.2, 43.0] |
+| CMA-ES | 44.5 [43.9, 45.0] | 46.7 [46.3, 47.0] | 47.6 [47.5, 47.7] |
+| Archive mutation | 42.8 [42.0, 43.6] | 45.1 [44.6, 45.6] | 46.4 [46.1, 46.7] |
+| Archive-guided CMA-ES | 42.2 [41.0, 43.4] | 45.8 [45.4, 46.3] | 47.4 [47.3, 47.5] |
 
-The archive methods find collisions nearly as severe as the robustness-only search.
-Diversity-aware search is 0.5 to 1.1 km/h below CMA-ES, and archive-guided CMA-ES
-matches CMA-ES at 1000 simulations. Both are 3.8 to 5.0 km/h above random search at
-every budget. Diversity therefore costs about 1 km/h of worst-case severity, while
-random search gives up about 5 km/h.
+## Violating simulations per run
 
-### Efficiency
-
-| Method | Violating sims (100 / 300 / 1000) | Collisions (100 / 300 / 1000) | Sims to first failure |
+| Method | 100 simulations | 300 simulations | 1,000 simulations |
 |---|---:|---:|---:|
-| Random | 35 / 104 / 350 | 23 / 70 / 231 | 3.2 |
-| CMA-ES | 75 / 257 / 893 | 67 / 240 / 847 | 11.1 |
-| Diversity-aware | 62 / 189 / 618 | 47 / 140 / 448 | 3.2 |
-| Archive-guided CMA-ES | 69 / 247 / 904 | 56 / 219 / 839 | 11.1 |
+| Random | 35.0 [33.2, 36.7] | 103.9 [101.3, 106.4] | 349.7 [345.3, 354.2] |
+| CMA-ES | 79.1 [72.9, 84.8] | 269.5 [261.2, 277.0] | 918.9 [905.1, 930.5] |
+| Archive mutation | 62.0 [60.6, 63.5] | 189.2 [187.1, 191.1] | 618.0 [612.4, 623.6] |
+| Archive-guided CMA-ES | 72.6 [66.9, 78.0] | 255.4 [245.0, 265.0] | 919.8 [906.1, 932.9] |
 
-The CMA-ES methods spend most of their budget on violating scenarios: about 90% at
-1000 simulations, almost all of them collisions. They are counting the same few
-failure cells many times. Diversity-aware search produces fewer violations (62%) but
-spreads them over more cells.
+## Collisions per run
 
-All methods find their first failure quickly. Random and diversity-aware search take
-3.2 simulations on average and the CMA-ES methods 11.1. The pairs are identical by
-construction: diversity-aware search starts with uniform samples drawn like random
-search, and archive-guided CMA-ES behaves exactly like CMA-ES until its archive holds
-a failure. Failures are common in the scenario space, so finding *a* failure is
-easy; finding *different* failures is what separates the methods.
+| Method | 100 simulations | 300 simulations | 1,000 simulations |
+|---|---:|---:|---:|
+| Random | 22.7 [21.0, 24.4] | 69.6 [66.9, 72.3] | 230.9 [227.2, 234.3] |
+| CMA-ES | 70.7 [63.6, 77.5] | 256.1 [245.6, 265.6] | 880.0 [863.0, 894.7] |
+| Archive mutation | 47.0 [45.0, 49.2] | 140.2 [136.7, 143.6] | 447.7 [440.9, 454.6] |
+| Archive-guided CMA-ES | 58.2 [52.0, 64.2] | 226.1 [212.5, 238.9] | 863.6 [846.2, 880.6] |
 
-### Paired comparisons
+## Controlled archive comparisons
 
-Diversity-aware minus each other method, on the same seeds. Holm correction over the
-45 tests in this table; $r$ is the rank-biserial effect size.
+| Comparison | Budget | Coverage difference [95% CI] | Holm-adjusted p |
+|---|---:|---:|---:|
+| Archive-guided CMA-ES − CMA-ES | 100 | +2.77 [+1.80, +3.77] | 0.001666 |
+| Archive-guided CMA-ES − CMA-ES | 300 | +5.63 [+4.00, +7.33] | 0.0002566 |
+| Archive-guided CMA-ES − CMA-ES | 1000 | +3.10 [+1.27, +4.93] | 0.04003 |
+| Archive mutation − Random | 100 | +2.57 [+1.43, +3.73] | 0.007919 |
+| Archive mutation − Random | 300 | +3.73 [+2.33, +5.10] | 0.001802 |
+| Archive mutation − Random | 1000 | +4.13 [+3.47, +4.83] | 6.499e-05 |
 
-| Budget | Metric | vs | Difference [95% CI] | p (Holm) | $r$ |
-|---:|---|---|---:|---:|---:|
-| 100 | Failure coverage | Random | +2.6 [+1.4, +3.7] | 0.0095 | +0.77 |
-| 300 | Failure coverage | Random | +3.7 [+2.3, +5.1] | 0.0021 | +0.84 |
-| 1000 | Failure coverage | Random | +4.1 [+3.5, +4.8] | < 0.001 | +1.00 |
-| 100 | Failure coverage | CMA-ES | +5.0 [+3.5, +6.6] | < 0.001 | +0.91 |
-| 300 | Failure coverage | CMA-ES | +8.8 [+6.7, +10.7] | < 0.001 | +0.94 |
-| 1000 | Failure coverage | CMA-ES | +10.4 [+9.2, +11.5] | < 0.001 | +1.00 |
-| 100 | Failure coverage | Archive-guided CMA-ES | +3.1 [+1.4, +4.9] | 0.052 | +0.63 |
-| 300 | Failure coverage | Archive-guided CMA-ES | +4.8 [+2.8, +6.5] | 0.0042 | +0.77 |
-| 1000 | Failure coverage | Archive-guided CMA-ES | +5.6 [+4.4, +7.0] | < 0.001 | +0.99 |
-| 100 | Worst impact (km/h) | Random | +4.7 [+3.6, +5.9] | < 0.001 | +0.99 |
-| 1000 | Worst impact (km/h) | Random | +3.8 [+3.3, +4.3] | < 0.001 | +1.00 |
-| 100 | Worst impact (km/h) | CMA-ES | −0.5 [−2.2, +1.6] | 0.48 | −0.37 |
-| 300 | Worst impact (km/h) | CMA-ES | −1.1 [−1.7, −0.5] | 0.015 | −0.67 |
-| 1000 | Worst impact (km/h) | CMA-ES | −0.9 [−1.2, −0.6] | < 0.001 | −0.85 |
+Archive-guided CMA-ES versus CMA-ES isolates the two archive additions together (novelty fitness and archive-seeded restarts). The component ablations below distinguish them. Archive mutation versus random measures the complete archive-mutation strategy, not novelty fitness alone.
 
-Archive-guided CMA-ES minus CMA-ES (same optimizer, with and without the archive;
-Holm over the 45 tests in `analysis_archive_cma/paired_tests.csv`):
+## Failure-condition counterfactuals
 
-| Budget | Failure coverage [95% CI] | p (Holm) | $r$ | Worst impact (km/h) [95% CI] |
-|---:|---:|---:|---:|---:|
-| 100 | +1.9 [+0.6, +3.1] | 0.25 | +0.55 | −1.5 [−2.6, −0.4] |
-| 300 | +4.0 [+1.7, +6.3] | 0.11 | +0.60 | −0.6 [−1.1, −0.0] |
-| 1000 | +4.8 [+3.0, +6.5] | 0.0043 | +0.80 | −0.0 [−0.2, +0.2] |
+Each saved representative is rerun with delay removed, noise removed, friction restored, and all conditions idealized. Labels describe which removals fix the failure under this model; they are not a complete causal attribution. Shares below are over archived representatives, not all failing simulations.
 
-Every coverage gain of diversity-aware search is significant after correction except
-against archive-guided CMA-ES at budget 100 (p = 0.052), where the CI still excludes
-zero. For the same-optimizer comparison, the archive's coverage gain has a CI above
-zero at every budget, but Holm's correction across 45 tests leaves it significant
-only at 1000 simulations. This agrees with the ablation on seeds 6000–6029, which
-used fewer tests per family and found the gain significant at 100 and 300. The gain
-grows with the budget, while its severity cost shrinks to zero.
+| Counterfactual label | Share at budget 1,000 |
+|---|---:|
+| low friction | 46.74% (1572/3363) |
+| sensor delay | 4.88% (164/3363) |
+| sensor noise | 0.03% (1/3363) |
+| friction and delay | 43.65% (1468/3363) |
+| other combination | 4.70% (158/3363) |
+| controller | 0.00% (0/3363) |
 
-### Failure causes
+## Sensitivity
 
-The archive's friction and sensor regions record the *conditions* under which a
-failure occurred, not what *caused* it. To identify causes we re-simulate every
-archived failure with one condition removed at a time: sensor delay set to 0 s,
-noise to 0 m, and friction to 1.0. We then re-simulate it with all three removed.
-Each failure is labelled by which removals make it safe:
+One setting is varied at a time: TTC limit, resume distance, and time step, using seeds 7000–7029 and budget 100. The paired coverage-gain CI is above zero in 27 of 28 setting/comparison pairs. These intervals are descriptive and are not corrected for multiple comparisons. Changing the time step also changes the sampled noise sequence, so this is not a noise-coupled numerical convergence proof.
 
-| Label | Rule | Pitch taxonomy |
-|---|---|---|
-| Low friction | only restoring friction makes it safe | under-braking on low friction |
-| Sensor delay | only removing delay makes it safe | late braking |
-| Sensor noise | only removing noise makes it safe | missed detection |
-| Friction + delay | removing either one alone makes it safe | – |
-| Other combination | another set of removals, or only all three together | – |
-| Controller | still fails with ideal conditions | – |
+Full values: `experiment_results/final/sensitivity/sensitivity.md`. Plot: `experiment_results/final/sensitivity/sensitivity.png`.
 
-Because every searched scenario is avoidable by ideal braking (Method), a
-"controller" label would mean the controller itself fails with perfect inputs.
+## Ablation and noise study
 
-This is a one-at-a-time counterfactual: it shows which conditions are each
-*sufficient to fix* a failure, not how much each contributes. The analysis runs on
-the archived representatives, one per cell per run, so shares are over distinct
-failure categories, not over all failing simulations.
+The corrected optimizer is run without stall restarts, with stall restarts only, with novelty only, with archive restarts only, and with both archive features. Random and archive mutation are references. Seeds 6000–6029 are reused for the correction. Budget 100 includes both per-evaluation and fixed noise; budget 300 uses per-evaluation noise. Archived failures are tested with five fresh noise seeds each.
 
-Cause shares over all archived failures at 1000 simulations (n = 3,383 failure
-categories, all methods):
+Budget 100 tables: `experiment_results/ablation/results.md`. Budget 300 tables: `experiment_results/ablation_300/results.md`. Both include paired differences, bootstrap intervals and Holm-adjusted permutation p-values.
 
-| Cause | All failures | Collisions | Unsafe separation | Unsafe TTC |
-|---|---:|---:|---:|---:|
-| Low friction | **47%** | **82%** | 34% | 12% |
-| Sensor delay | 5% | 1% | 4% | 14% |
-| Sensor noise | < 0.1% | 0% | < 0.1% | 0% |
-| Friction + delay | 44% | 7% | **61%** | **71%** |
-| Other combination | 5% | 11% | 1% | 3% |
-| Controller | 0% | 0% | 0% | 0% |
+## Interpretation
 
-Figures: `failure_causes/budget_1000/cause_breakdown.png` (shares per method and
-failure type) and `unsafe_region.png` (failures in the scenario space, coloured by
-cause). The shares at 100 and 300 simulations differ by at most 2 percentage points.
+- Budget 100: Archive mutation has the highest mean coverage (16.43); CMA-ES has the highest mean worst impact speed (44.50 km/h). Archive-guided CMA-ES minus CMA-ES coverage is +2.77 categories.
+- Budget 300: Archive mutation has the highest mean coverage (25.33); CMA-ES has the highest mean worst impact speed (46.66 km/h). Archive-guided CMA-ES minus CMA-ES coverage is +5.63 categories.
+- Budget 1000: Archive mutation has the highest mean coverage (33.23); CMA-ES has the highest mean worst impact speed (47.56 km/h). Archive-guided CMA-ES minus CMA-ES coverage is +3.10 categories.
 
-1. **Low friction is the dominant cause, and the only one behind most collisions.**
-   Restoring dry-road friction alone prevents 82% of collision categories. On
-   low-friction roads the controller's fixed TTC thresholds trigger braking too late
-   for the reduced deceleration it can achieve.
-2. **Delay matters mostly for the milder violations.** For separation and TTC
-   violations, removing *either* friction loss or sensor delay is usually enough
-   (61% and 71%). Delay alone causes 14% of TTC violations.
-3. **Sensor noise alone almost never causes a failure:** 3 of 3,383 failure
-   categories at 1000 simulations, and none at 100 or 300. Noise is independent
-   per sample (at most 1 m standard deviation), and braking latches once triggered.
-   An occasional low reading therefore starts braking early, and a high reading
-   delays it by about one 0.05 s sample. The pitch's "missed detection" mode
-   barely arises in this model within the searched noise range.
-4. **No failure is the controller's fault alone.** Every failure becomes safe with
-   ideal friction and sensing. This is expected, since every searched scenario is
-   avoidable by ideal braking.
-5. **The methods find the same mix of causes.** Every method's shares are within
-   about 6 percentage points of the overall shares. Diversity-aware search finds the
-   most delay-only failures (5–7%, against 2–5% for the other methods). The archive changes *how many* distinct failures are
-   found, not *which kind*.
+Ranking the means is descriptive; use the paired-test tables to assess uncertainty. Broad discovery and worst-case severity are separate objectives.
 
-### Sensitivity to modelling choices
+## Reproduction and visual replay
 
-Three settings are modelling choices rather than properties of the system under
-test: the TTC safety limit, the brake resume distance and the simulation time step.
-We varied each in turn, holding the others at their defaults, and reran all four
-methods on seeds 7000–7029 at budget 100.
+Run `python -m aeb_falsification.final_results --workers 2 --overwrite` to regenerate the final experiment suite and analyses. Run the ablation command with budgets 100 and 300, as documented in the root README. These commands overwrite their selected output folders.
 
-Mean failure coverage (defaults marked *):
+View `experiment_results/final/replay.gif` for actual simulator trajectories of a safe encounter and a saved collision. Recreate it with `python -m aeb_falsification.visual_replay --failures experiment_results/final/runs/budget_100/failures.json --output experiment_results/final/replay.gif`.
 
-| Setting | Value | Random | CMA-ES | Diversity-aware | Archive-guided CMA-ES |
-|---|---:|---:|---:|---:|---:|
-| TTC limit (s) | 0.5 | 12.4 | 10.1 | **13.9** | 10.9 |
-| | 0.75 | 12.4 | 10.2 | **13.9** | 11.2 |
-| | 1.0* | 14.0 | 11.5 | **16.7** | 14.6 |
-| | 1.25 | 18.4 | 13.4 | **21.4** | 16.7 |
-| | 1.5 | 20.5 | 14.5 | **22.7** | 18.1 |
-| Resume distance (m) | 5 | 14.0 | 11.4 | **16.7** | 14.4 |
-| | 7.5 | 14.0 | 11.3 | **16.7** | 14.6 |
-| | 10* | 14.0 | 11.5 | **16.7** | 14.6 |
-| | 15 | 14.0 | 11.5 | **16.7** | 14.9 |
-| | 20 | 14.0 | 11.1 | **16.7** | 14.7 |
-| Time step (s) | 0.01 | 13.4 | 10.7 | **16.4** | 12.9 |
-| | 0.025 | 13.6 | 10.9 | **16.3** | 13.1 |
-| | 0.05* | 14.0 | 11.5 | **16.7** | 14.6 |
-| | 0.1 | 15.0 | 10.6 | **16.3** | 13.5 |
+## Limitations
 
-Archive gain: paired difference in failure coverage against each archive method's
-no-archive baseline [95% bootstrap CI]:
-
-| Setting | Value | Diversity-aware − random | Archive-guided CMA-ES − CMA-ES |
-|---|---:|---|---|
-| TTC limit (s) | 0.5 | +1.5 [+0.5, +2.4] | +0.8 [−0.1, +1.8] |
-| | 0.75 | +1.5 [+0.5, +2.4] | +1.0 [−0.0, +2.0] |
-| | 1.0* | +2.7 [+1.4, +4.0] | +3.1 [+1.8, +4.5] |
-| | 1.25 | +3.1 [+1.9, +4.3] | +3.3 [+1.7, +5.0] |
-| | 1.5 | +2.1 [+0.7, +3.4] | +3.6 [+1.9, +5.4] |
-| Resume distance (m) | 5 | +2.7 [+1.4, +4.0] | +3.0 [+1.6, +4.4] |
-| | 7.5 | +2.7 [+1.3, +4.0] | +3.3 [+1.9, +4.6] |
-| | 10* | +2.7 [+1.4, +4.0] | +3.1 [+1.8, +4.5] |
-| | 15 | +2.7 [+1.4, +4.0] | +3.4 [+2.0, +4.6] |
-| | 20 | +2.7 [+1.3, +4.0] | +3.5 [+2.2, +4.8] |
-| Time step (s) | 0.01 | +3.0 [+1.8, +4.0] | +2.2 [+0.9, +3.5] |
-| | 0.025 | +2.7 [+1.5, +3.9] | +2.2 [+1.0, +3.3] |
-| | 0.05* | +2.7 [+1.4, +4.0] | +3.1 [+1.8, +4.5] |
-| | 0.1 | +1.3 [+0.1, +2.5] | +2.9 [+1.6, +4.3] |
-
-Figure: `experiment_results/final/sensitivity/sensitivity.png`.
-
-The main findings:
-
-1. **The archive gain is robust.** The CI excludes zero in 26 of 28 cases. The two
-   exceptions are archive-guided CMA-ES at strict TTC limits of 0.5 and 0.75 s. There
-   the gain shrinks to about one category and the CI just reaches zero. A stricter
-   limit produces fewer TTC violations, so there are fewer distinct cells to spread
-   over.
-2. **Diversity-aware search reaches the most cells at every setting.** The ranking
-   diversity-aware > random > CMA-ES holds in all 14 configurations.
-3. **The TTC limit changes coverage the most.** Looser limits make more scenarios
-   count as violations, so every method reaches more cells, by up to 9 categories for
-   diversity-aware search.
-4. **The resume distance does not change which scenarios fail.** Varying it from 5
-   to 20 m changes the trajectory in most simulations but never the outcome: failures
-   happen on the first approach, before braking would release. Random and
-   diversity-aware results are identical across these settings. The two CMA-ES
-   methods move by at most 0.4 categories from their defaults, because the small
-   trajectory changes alter their search path.
-5. **The default time step is adequate.** Refining $\Delta t$ from 0.05 to 0.01 s
-   changes mean coverage by at most 1.7 categories. Every method's mean stays within
-   about 2 categories of its default value, and the archive gain stays positive.
-   Changing $\Delta t$ also changes the noise realization, so part of this variation
-   is noise, not discretization.
-
-At budget 100, archive-guided CMA-ES always beats CMA-ES but usually not random
-search. It is ahead of random only when the TTC limit and time step are at their
-defaults (14.6 vs. 14.0), and behind it in the other 7 settings. Its benefit is
-relative to its own optimizer; the archive mutation search is the stronger
-diversity method at this budget. The ablation found the same at budget 100.
-
-## Threats to validity
-
-- **Coverage depends on the archive grid.** A different discretization of severity,
-  friction or sensor quality would change the counts. The grid was fixed before any
-  final run and is the same for every method.
-- **Failure-cause labels are counterfactual and one-at-a-time.** They show which
-  single changes fix a failure, not a full attribution. They are computed on one
-  representative per archive cell.
-- **Multiple comparisons.** Holm's correction is conservative, so a few real but
-  small effects may not reach significance. The sensitivity CIs are not corrected
-  and are used descriptively.
-- **Simulator fidelity.** The results hold for the one-dimensional model described in
-  the Method section. They are not validated on a high-fidelity simulator.
-
-## Summary
-
-Diversity-aware falsification discovers more distinct AEB failure modes than both
-random testing and robustness-only search, at every budget tested. Against random
-search it finds 2.6–4.1 more failure categories and collisions 3.8–4.7 km/h more
-severe. Against CMA-ES it finds 5.0–10.4 more categories at a cost of about 1 km/h in
-worst-case severity. Holding the optimizer fixed, adding the archive to CMA-ES raises
-coverage by 1.9–4.8 categories, and the gain grows with the budget. The archive
-mutation search remains the stronger diversity method, however. These conclusions
-hold across the TTC limit, brake resume distance and time step settings we tested.
-Most discovered failures come from low road friction, alone or combined with sensor
-delay. Sensor noise alone almost never caused one.
+- The conclusions apply to this simplified longitudinal point-object model, not real-world AEB certification or CARLA.
+- Category coverage depends on a fixed discretization and records operating conditions as well as outcomes.
+- Noise, friction and delay counterfactuals are model-dependent and one-at-a-time.
+- Exact CMA-ES search paths may differ across platforms or numerical backends even with identical top-level package versions. Saved scenario replay checks the physical outcomes separately.
+- Final seeds were reused to correct a documented bug; they should not be described as untouched after this correction.

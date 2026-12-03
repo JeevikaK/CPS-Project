@@ -1,6 +1,59 @@
 # CPS Project: Diversity-Aware AEB Falsification
 
-This repository contains a dependency-light prototype for testing an autonomous emergency braking (AEB) system. It compares random testing, robustness-guided search, and diversity-aware falsification using a failure archive.
+This repository contains a dependency-light prototype for testing an autonomous emergency braking (AEB) system. It compares four methods: random testing, severity-aware CMA-ES, archive mutation search, and archive-guided CMA-ES.
+
+## Latest corrected results
+
+The final comparison has been rerun with the corrected CMA-ES stall rule:
+**168,000 search simulations**, using 30 seeds (2000–2029), four methods, and
+budgets of 100, 300 and 1,000 simulations per run. Ablations at budgets 100 and
+300 and the TTC/resume-distance/time-step sensitivity sweep were also regenerated.
+
+At budget 1,000 (means over 30 runs):
+
+| Method | Distinct failure categories | Worst ego impact speed (km/h) |
+|---|---:|---:|
+| Random | 29.1 | 42.6 |
+| CMA-ES | 23.3 | 47.6 |
+| Archive mutation | **33.2** | 46.4 |
+| Archive-guided CMA-ES | 26.4 | 47.4 |
+
+Archive mutation finds the widest mean category coverage; CMA-ES finds the most
+severe collisions on average. These are separate objectives. Categories combine
+outcomes, severity bins, and operating regions; they are not proven causal modes.
+Evaluation seeds were reused for the documented restart correction.
+
+![Corrected results overview](experiment_results/final/overview.png)
+
+- [Experiments and results report](report/experiments_results.md)
+- [Method section](report/method.md)
+- [Final data, confidence intervals and paired comparisons](experiment_results/final/)
+- [Ablation: budget 100 and both noise modes](experiment_results/ablation/results.md)
+- [Ablation: budget 300](experiment_results/ablation_300/results.md)
+- [Sensitivity analysis](experiment_results/final/sensitivity/sensitivity.md)
+
+Validation: **83 automated tests pass**. All **7,492 saved final failures** were
+replayed with zero mismatches; counts are recorded in
+[replay_verification.json](experiment_results/final/replay_verification.json).
+The [manifest](experiment_results/final/manifest.json) records algorithm commit
+`bbb73d2`, run settings, and numerical-library versions. Exact CMA-ES search paths
+can vary across platforms or numerical backends.
+
+## Watch the simulation
+
+This is a one-dimensional longitudinal point-object model. Blue is the vehicle;
+red is the pedestrian. The replay uses actual simulated positions and shows a
+safe encounter and a saved collision. Marker sizes are illustrative; states are
+held fixed after contact, rather than modelling crash dynamics.
+
+![Safe encounter and collision replay](experiment_results/final/replay.gif)
+
+Recreate the replay and overview from the saved data:
+
+```bash
+python -m aeb_falsification.visual_replay --failures experiment_results/final/runs/budget_100/failures.json --output experiment_results/final/replay.gif
+python scripts/render_overview.py
+```
 
 ## Setup
 
@@ -28,7 +81,8 @@ python3 -m aeb_falsification.final_results   # final runs + all Task 2 tables an
 
 The current scope uses a reproducible one-dimensional simulator; CARLA is not required. See `aeb_falsification/README.md` for model assumptions, safety definitions, and validation.
 
-The latest results are in `experiment_results/archive_guided/` (preliminary). Runs go to
+The latest corrected results are in `experiment_results/final/`.
+`experiment_results/archive_guided/` contains historical preliminary results. Runs go to
 `experiment_results/latest/` (git-ignored) unless `--output-dir` is given. Saved failures can be
 checked with `python3 -m aeb_falsification.replay <folder>/failures.json`.
 
@@ -68,7 +122,7 @@ seeds 7000–7029 (budget 100), and reports whether the archive methods' gain ov
 non-archive counterparts holds at each setting. It writes `sensitivity.md`,
 `sensitivity.png` and CSV tables. Same overwrite rule as the analysis script.
 
-## Final results (one command)
+## Regenerate the corrected results
 
 `aeb_falsification.final_results` runs random, CMA-ES, diversity-aware and
 archive-guided CMA-ES on seeds 2000–2029 at 100, 300 and 1000 simulations, then
@@ -77,6 +131,20 @@ statistics (one folder per archive method as reference), failure causes per budg
 the sensitivity sweep, and `manifest.json` with the git commit used. Run it only
 after the settings freeze. Use `--seed-start`, `--seeds` and `--budgets` for a trial
 run on other seeds. Same overwrite rule as the analysis script.
+
+To overwrite the committed experiment outputs with a fresh rerun, use:
+
+```bash
+MPLBACKEND=Agg python -m aeb_falsification.final_results --workers 2 --overwrite
+MPLBACKEND=Agg python -m aeb_falsification.ablation --budget 100 --seeds 6000 30 --noise per_evaluation fixed --output-dir experiment_results/ablation
+MPLBACKEND=Agg python -m aeb_falsification.ablation --budget 300 --seeds 6000 30 --noise per_evaluation --output-dir experiment_results/ablation_300
+python scripts/render_overview.py
+python -m aeb_falsification.visual_replay --failures experiment_results/final/runs/budget_100/failures.json --output experiment_results/final/replay.gif
+```
+
+The final pipeline regenerates its CSV tables, statistical plots, failure-condition
+analysis and sensitivity outputs. The narrative report must be checked against any
+new run rather than assuming the same conclusions.
 
 The older top-level experiment results were rerun after the environment corrections with 100 simulations per method and seeds 0–9. Previous results are preserved in `experiment_results/before_environment_fixes/`.
 
@@ -133,7 +201,7 @@ and both together, with random and archive-mutation search as references. It wri
 `summary.csv`, `comparison.csv` (paired differences against the baseline, bootstrap
 CIs, Holm-corrected permutation p-values), `ablation.png`, `results.md`, and
 `settings.json`. Settings were tuned on seeds 5000–5029; the default evaluation
-seeds are 6000–6029, and seeds 2000–2029 remain unused. Results are in
+seeds are 6000–6029, and seeds 2000–2029 were reserved for the final evaluation (now completed and rerun after the restart correction). Results are in
 `experiment_results/ablation/` (budget 100) and `experiment_results/ablation_300/`.
 The method write-up is `report/method.md`.
 
@@ -153,7 +221,9 @@ could previously interrupt an otherwise converging search. Both plain CMA-ES and
 archive-guided CMA-ES use the corrected rule; budget accounting is unchanged.
 The plateau and convergence tests exercise both behaviors.
 
-Saved experiments and report tables were generated with the earlier rule. They
-remain historical results and have not been regenerated for this correction.
-Rerun the ablation and final pipeline before attributing those numbers to the
-corrected implementation.
+The ablation and final experiment folders and report tables have now been
+regenerated with the corrected rule. See `experiment_results/final/manifest.json`
+for the algorithm commit and package versions. Earlier preliminary result folders
+remain historical. A viewable safe/collision replay is in
+`experiment_results/final/replay.gif`; regenerate it with
+`python -m aeb_falsification.visual_replay --failures experiment_results/final/runs/budget_100/failures.json --output experiment_results/final/replay.gif`.

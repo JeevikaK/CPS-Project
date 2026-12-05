@@ -15,15 +15,17 @@ Archive guidance has two parts:
   stored worst failure of the least-visited archive category (with probability
   ``1 - restart_exploration``) instead of a uniform random point.
 
-A run is stuck when the best generation-median fitness has not improved by the
+A run is stuck when the best smoothed generation-median fitness has not improved by the
 relative amount ``stall_tolerance`` (times its magnitude) for ``stall_generations``
-complete generations, when every coordinate's step
+complete generations. Smoothing uses a rolling median over up to
+``stall_generations`` generation medians, so one unusually good population does
+not make a normally adapting search look stalled. A restart also occurs when every coordinate's step
 size is below ``min_step`` (converged), or when pycma itself stops.
 """
 
 from __future__ import annotations
 
-from collections import Counter
+from collections import Counter, deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from numbers import Integral
@@ -104,6 +106,7 @@ def minimize_cma(
             },
         )
         best, stalled, reason = np.inf, 0, "budget"
+        generation_medians: deque[float] = deque(maxlen=stall_generations or 1)
         while evaluations < budget:
             if strategy.stop():
                 reason = "pycma_stop"
@@ -117,11 +120,13 @@ def minimize_cma(
             if count < strategy.popsize:
                 break
             strategy.tell(candidates, scores)
-            # Median, not best: a converging search keeps lowering its median even
-            # when no single sample beats the best so far.
-            median = float(np.median(scores))
-            if not np.isfinite(best) or median < best - stall_tolerance * abs(best):
-                best, stalled = median, 0
+            # A single unusually good population can set a median record that
+            # subsequent improving populations take several generations to beat.
+            # Smooth across recent populations before deciding progress stopped.
+            generation_medians.append(float(np.median(scores)))
+            progress = float(np.median(generation_medians))
+            if not np.isfinite(best) or progress < best - stall_tolerance * abs(best):
+                best, stalled = progress, 0
             else:
                 stalled += 1
             if stall_generations is not None and stalled >= stall_generations:

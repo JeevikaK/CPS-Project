@@ -2,7 +2,7 @@
 
 Ten saved failures from the frozen final runs (`../final/runs/budget_1000/failures.json`):
 the most severe one for each (failure type, cause) pair, covering every cause and
-failure type and 97% of the 3,383 archived failures. Also three safe near misses
+failure type and 97% of the 3,363 archived failures. Also three safe near misses
 from random scenarios (seeds 9000–10999). CARLA was not run; see
 `report/validation_limitations_future.md`. Regenerate with:
 

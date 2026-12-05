@@ -1,0 +1,23 @@
+[
+  {
+    "budget": 100,
+    "runs": 120,
+    "search_simulations": 12000,
+    "saved_failures_replayed": 1684,
+    "mismatches": 0
+  },
+  {
+    "budget": 300,
+    "runs": 120,
+    "search_simulations": 36000,
+    "saved_failures_replayed": 2445,
+    "mismatches": 0
+  },
+  {
+    "budget": 1000,
+    "runs": 120,
+    "search_simulations": 120000,
+    "saved_failures_replayed": 3363,
+    "mismatches": 0
+  }
+]

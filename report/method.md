@@ -1,3 +1,5 @@
+> Revision note: ablation and final results have been regenerated with the corrected smoothed stall rule (algorithm commit bbb73d2). Evaluation seeds were reused for this correction.
+
 # Method
 
 ## Falsification problem
@@ -58,8 +60,8 @@ The budget counts simulator calls exactly. A final partial generation is simulat
 not used to update the strategy.
 
 CMA-ES converges to one region, so we restart it when it gets stuck. After each
-complete generation, we compare that generation's median fitness with the best
-median seen so far in the current run. A generation counts as stalled if it does not
+complete generation, we compute a rolling median of up to four recent generation
+medians and compare it with the best smoothed value seen since the current start. A generation counts as stalled if it does not
 improve on that best by at least $10^{-3}$ times its magnitude. The optimizer
 restarts within the remaining budget when any of these holds:
 
@@ -70,7 +72,7 @@ restarts within the remaining budget when any of these holds:
 We use the median rather than the best sample because a converging search keeps
 lowering its median even in generations where no single sample beats the incumbent.
 On a convex quadratic, a best-sample rule restarted runs that were still converging.
-The median rule stays quiet there but fires on plateaus such as the saturated
+The smoothed median rule stays quiet there but fires on plateaus such as the saturated
 maximum-impact corner of $X$. Without archive guidance, each restart draws a uniform
 random mean with $\sigma_0 = 0.2$.
 
@@ -140,7 +142,7 @@ references.
 
 Each arm runs on 30 seeds (6000–6029) at budgets of 100 and 300 simulations.
 Settings were chosen on separate tuning seeds (5000–5029) and frozen before these runs.
-Seeds 2000–2029 remain unused for the project's final comparison. Per run we record:
+Seeds 2000–2029 were reserved for the project's final comparison and have now been rerun after the restart correction. Per run we record:
 
 - failure coverage;
 - worst impact speed (km/h, 0 if no collision);
@@ -165,7 +167,6 @@ python -m aeb_falsification.ablation --noise per_evaluation fixed --output-dir e
 The simulator is one-dimensional, the pedestrian moves longitudinally only, and
 friction acts as a braking multiplier, not as a tyre model. Requirements are
 monitored at sample times; collision contact is also detected within each step.
-CMA-ES trajectories are bit-reproducible on one platform. Across platforms they drift
-after the first covariance update because of floating-point differences in linear
-algebra. Random search, the mutation search, and the replay of saved failures
+CMA-ES trajectories are reproducible in a fixed numerical environment. Across
+platforms or numerical backends they may drift because of floating-point differences. Random search, the mutation search, and the replay of saved failures
 reproduce exactly.

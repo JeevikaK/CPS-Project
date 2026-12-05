@@ -22,7 +22,7 @@ python -m aeb_falsification.validation_demo --output-dir experiment_results/vali
 ```
 
 **Case selection.** The failures come from the frozen final runs at 1000 simulations
-(`experiment_results/final/runs/budget_1000/failures.json`, 3,383 archived failures
+(`experiment_results/final/runs/budget_1000/failures.json`, 3,363 archived failures
 over all methods and seeds 2000–2029). Each failure is grouped by its failure type
 and its counterfactual cause (Experiments, "Failure causes"). From each group we take
 the most severe failure. 15 (type, cause) groups occur. We use 10 of them, chosen to
@@ -34,7 +34,7 @@ friction, and one with a late, noisy sensor.
 **Three checks per case:**
 
 1. **Replay.** The saved scenario, including its noise seed, is re-simulated and
-   must reproduce the saved outcome exactly. Every one of the 3,383 final failures
+   must reproduce the saved outcome exactly. Every one of the 3,363 final failures
    replays, not just the selected ones (`python -m aeb_falsification.replay`).
 2. **Counterfactual.** The scenario is re-simulated with its cause removed: friction
    set to 1.0, delay to 0 s, or noise to 0 m. It must become safe.
@@ -49,16 +49,16 @@ friction, and one with a late, noisy sensor.
 
 | Case | Failure | Cause | Ego speed, gap, μ, delay, noise | Outcome | Cause removed |
 |---|---|---|---|---|---|
-| F1 | Collision | Low friction | 72 km/h, 59.7 m, 0.35, 0.50 s, 0.72 m | 47.9 km/h impact | safe, 6.6 m |
-| F2 | Collision | Sensor delay | 69 km/h, 35.7 m, 0.79, 0.44 s, 0.36 m | 18.0 km/h impact | safe, 3.6 m |
+| F1 | Collision | Low friction | 72 km/h, 59.7 m, 0.35, 0.50 s, 0.82 m | 48.2 km/h impact | safe, 6.6 m |
+| F2 | Collision | Sensor delay | 64 km/h, 25.9 m, 0.75, 0.45 s, 0.28 m | 19.8 km/h impact | safe, 3.5 m |
 | F3 | Collision | Friction + delay | 43 km/h, 46.8 m, 0.42, 0.38 s, 0.09 m | 18.0 km/h impact | safe, 8.0 m |
 | F4 | Collision | Other combination | 72 km/h, 35.5 m, 0.62, 0.50 s, 0.72 m | 39.4 km/h impact | safe, 7.5 m (all three removed) |
 | F5 | Separation | Low friction | 66 km/h, 78.3 m, 0.52, 0.11 s, 0.58 m | min gap 0.00 m | safe, 8.6 m |
 | F6 | Separation | Friction + delay | 43 km/h, 77.1 m, 0.50, 0.25 s, 0.42 m | min gap 0.00 m | safe, 8.4 m |
-| F7 | Separation | Sensor delay | 59 km/h, 25.3 m, 0.75, 0.43 s, 0.10 m | min gap 0.01 m | safe, 4.1 m |
+| F7 | Separation | Sensor delay | 60 km/h, 24.9 m, 0.79, 0.42 s, 0.44 m | min gap 0.01 m | safe, 4.0 m |
 | F8 | TTC | Friction + delay | 68 km/h, 31.8 m, 0.91, 0.33 s, 0.13 m | min TTC 0.75 s | safe, TTC 1.00 s |
 | F9 | TTC | Sensor delay | 68 km/h, 34.8 m, 1.00, 0.47 s, 0.25 m | min TTC 0.71 s | safe, TTC 1.35 s |
-| F10 | TTC | Sensor noise | 71 km/h, 28.5 m, 0.98, 0.32 s, 0.62 m | min TTC 0.87 s | safe, TTC 1.00 s |
+| F10 | TTC | Sensor noise | 72 km/h, 28.4 m, 0.95, 0.31 s, 0.86 m | min TTC 0.78 s | safe, TTC 1.05 s |
 | S1 | – | – | 66 km/h, 28.0 m, 0.89, 0.13 s, 0.28 m | safe, 4.9 m | – |
 | S2 | – | – | 37 km/h, 34.9 m, 0.36, 0.08 s, 0.69 m | safe, 2.03 m | – |
 | S3 | – | – | 59 km/h, 51.6 m, 0.62, 0.31 s, 0.70 m | safe, 2.52 m | – |
@@ -85,17 +85,17 @@ The hand calculation also shows *how* each cause produces its failure:
    thresholds assume dry-road deceleration. It has no friction estimate, so on a
    slippery road it brakes at the right time for the wrong road.
 2. **Sensor delay: braking too late.** In F2, F7 and F9, emergency braking starts
-   0.60–0.70 s later than without delay. At that moment the sensed gap exceeds the
-   true gap by 5.6–6.7 m, about the closing speed times the delay. Deceleration is
-   the same in both runs; only the start time differs. F2 is an 18 km/h collision on a
-   fairly good road (μ = 0.79) caused by delay alone.
-3. **TTC violations are the mild end.** In F8–F10 the car keeps 2.0–2.9 m, so the
+   0.55–0.70 s later than without delay. At that moment the sensed gap exceeds the
+   true gap by 5.4–6.3 m, about the closing speed times the delay. Deceleration is
+   the same in both runs; only the start time differs. F2 is a 19.8 km/h collision on a
+   fairly good road (μ = 0.75) caused by delay alone.
+3. **TTC violations are the mild end.** In F8–F10 the car keeps 2.0–2.3 m, so the
    separation requirement holds, but it is still closing fast inside the last second.
-   These cases sit near the requirement boundary. With the cause removed, F8 and F10
-   reach a minimum TTC of 1.00 s (to two decimals), just meeting the limit.
+   These cases sit near the requirement boundary. With the cause removed, F8 reaches
+   a minimum TTC of 1.00 s (to two decimals) and F10 1.05 s, just meeting the limit.
 4. **Sensor noise rarely matters.** F10 is the only noise-only failure among all
-   3,383. Noisy high range readings delay the emergency trigger by 0.10 s (two
-   samples), and min TTC drops from 1.00 s to 0.87 s. This is consistent with the
+   3,363. Noisy high range readings delay the emergency trigger by 0.20 s (four
+   samples), and min TTC drops from 1.05 s to 0.78 s. This is consistent with the
    Experiments finding that independent per-sample noise is almost harmless here.
 5. **A second approach.** In two counterfactual runs (F4 and S1 with ideal
    conditions) the simulator's closest gap is smaller than the hand calculation, by

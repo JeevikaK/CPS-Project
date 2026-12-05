@@ -1,6 +1,71 @@
-# CPS Project: Diversity-Aware AEB Falsification
+# Diversity-Aware AEB Falsification
 
-This repository contains a dependency-light prototype for testing an autonomous emergency braking (AEB) system. It compares random testing, robustness-guided search, and diversity-aware falsification using a failure archive.
+This project tests an autonomous emergency braking (AEB) system with four methods:
+
+- Random testing
+- CMA-ES
+- Archive mutation
+- Archive-guided CMA-ES
+
+The current simulator is a reproducible one-dimensional vehicle/pedestrian model. CARLA is not required.
+
+## Results
+
+Final experiments used 30 seeds and budgets of 100, 300, and 1,000 simulations.
+
+At budget 1,000:
+
+| Method | Failure coverage | Worst impact speed |
+|---|---:|---:|
+| Random | 29.1 | 42.6 km/h |
+| CMA-ES | 23.3 | 47.6 km/h |
+| Archive mutation | **33.2** | 46.4 km/h |
+| Archive-guided CMA-ES | 26.4 | 47.4 km/h |
+
+Archive mutation found the widest range of failures. CMA-ES found the most severe collisions.
+
+![Results overview](experiment_results/final/overview.png)
+
+## Interactive 2D viewer
+
+Download [viewer/index.html](viewer/index.html) and open it in your browser.
+It works offline as a single file. GitHub shows its source, so download the file
+rather than using the GitHub preview.
+
+- Choose **Category → Testing method → Example**.
+- Categories: Safe encounters, Collisions, Unsafe separation, and Unsafe TTC.
+- Play/Pause, reset, step through samples, or drag the time slider.
+- Watch live speed, separation, TTC, and braking mode.
+- Expand **Scenario details and filters** or **Distance chart** when needed.
+
+There are 37 actual simulated trajectories: 36 verified failure replays and a safe
+evaluation reconstructed from a final random-testing run. The point positions
+define contact; silhouettes are illustrative. Collision states freeze after contact.
+
+Rebuild the viewer from the final results:
+
+```bash
+python -m aeb_falsification.viewer
+```
+
+See [viewer instructions](viewer/README.md) for details.
+
+## Replay
+
+![AEB simulation replay](experiment_results/final/replay.gif)
+
+[Open the replay separately](experiment_results/final/replay.gif)
+
+## Validation and demo
+
+- 86 automated Python tests pass, plus viewer control checks.
+- 7,492 saved failures replayed with zero mismatches.
+- [Replay video](experiment_results/final/replay.gif)
+- [Final results](experiment_results/final/)
+- [Methods](report/method.md)
+- [Experiments and analysis](report/experiments_results.md)
+- [Validation cases and demo video](experiment_results/validation_demo/) (10 representative failures and 3 safe cases: replayed, cause removed, checked by hand)
+- [Related work](report/related_work.md) · [Validation, limitations and future work](report/validation_limitations_future.md)
 
 ## Setup
 
@@ -12,145 +77,24 @@ python -m pip install -r requirements.txt
 
 ## Run
 
-From the repository root:
-
 ```bash
-python3 -m aeb_falsification --scenario aeb_falsification/example_scenario.json
-python3 -m unittest discover -s tests -v
-python3 -m aeb_falsification.diversity_demo
-python3 -m aeb_falsification.experiment_runner --budget 100 --seeds 10
-python3 -m aeb_falsification.ablation   # archive ablation (same CMA-ES with/without archive)
-python3 -m aeb_falsification.analysis experiment_results/archive_guided --output-dir experiment_results/latest/analysis
-python3 -m aeb_falsification.failure_causes experiment_results/archive_guided/failures.json --output-dir experiment_results/latest/failure_causes
-python3 -m aeb_falsification.sensitivity --output-dir experiment_results/latest/sensitivity
-python3 -m aeb_falsification.final_results   # final runs + all Task 2 tables and plots (after the settings freeze)
-python3 -m aeb_falsification.validation_demo  # Task 3: validate representative failures + demo video
+python -m aeb_falsification \
+  --scenario aeb_falsification/example_scenario.json
+
+python -m unittest discover -s tests -v
+node tests/viewer-controls.cjs
+python -m aeb_falsification.final_results
+python -m aeb_falsification.validation_demo --output-dir experiment_results/validation_demo
 ```
 
-The current scope uses a reproducible one-dimensional simulator; CARLA is not required. See `aeb_falsification/README.md` for model assumptions, safety definitions, and validation.
-
-The latest results are in `experiment_results/archive_guided/` (preliminary). Runs go to
-`experiment_results/latest/` (git-ignored) unless `--output-dir` is given. Saved failures can be
-checked with `python3 -m aeb_falsification.replay <folder>/failures.json`.
-
-## Statistics and confidence intervals
-
-`aeb_falsification.analysis` turns one or more result folders (for example one per
-budget) into report-ready statistics and plots:
+To regenerate the replay:
 
 ```bash
-python3 -m aeb_falsification.analysis experiment_results/archive_guided \
-    --output-dir experiment_results/latest/analysis
+python -m aeb_falsification.visual_replay \
+  --failures experiment_results/final/runs/budget_100/failures.json \
+  --output experiment_results/final/replay.gif
 ```
 
-It writes `summary_stats.csv` (mean, SD, median, 95% percentile-bootstrap CI per
-budget/method/metric), `paired_tests.csv` (diversity-aware minus each other method,
-paired by seed: mean difference with bootstrap CI, two-sided Wilcoxon signed-rank,
-Holm-adjusted p-values over all tests, rank-biserial effect size), `results_table.md`,
-`metrics_ci.png`, `coverage_curve_ci.png` and `analysis_settings.json`. Runs with no
-failure count as budget + 1 simulations to first failure. Use `--reference` to change
-the comparison method. Existing non-empty output folders are not overwritten unless
-`--overwrite` is given.
+## Scope
 
-## Failure causes
-
-`aeb_falsification.failure_causes` re-simulates each saved failure with one condition
-removed at a time (delay, noise, low friction) and labels the cause: the single
-condition whose removal makes the run safe, "friction + delay" when removing either
-works, "other combination", or "controller" when it fails even with ideal conditions.
-It writes `failure_causes.csv`, `cause_summary.csv`, `cause_breakdown.png` and
-`unsafe_region.png`. Same overwrite rule as the analysis script.
-
-## Sensitivity
-
-`aeb_falsification.sensitivity` changes the TTC limit, brake resume distance or time
-step one at a time, reruns random, CMA-ES, diversity-aware and archive-guided CMA-ES on
-seeds 7000–7029 (budget 100), and reports whether the archive methods' gain over their
-non-archive counterparts holds at each setting. It writes `sensitivity.md`,
-`sensitivity.png` and CSV tables. Same overwrite rule as the analysis script.
-
-## Final results (one command)
-
-`aeb_falsification.final_results` runs random, CMA-ES, diversity-aware and
-archive-guided CMA-ES on seeds 2000–2029 at 100, 300 and 1000 simulations, then
-regenerates every Task 2 table and plot into `experiment_results/final/`: run data,
-statistics (one folder per archive method as reference), failure causes per budget,
-the sensitivity sweep, and `manifest.json` with the git commit used. Run it only
-after the settings freeze. Use `--seed-start`, `--seeds` and `--budgets` for a trial
-run on other seeds. Same overwrite rule as the analysis script.
-
-The older top-level experiment results were rerun after the environment corrections with 100 simulations per method and seeds 0–9. Previous results are preserved in `experiment_results/before_environment_fixes/`.
-
-
-## CMA-ES baseline
-
-`robustness_guided_search` now uses pycma 4.6.0 with normalized [0, 1]
-coordinates, built-in bounded sampling, and initial step size 0.2. It evaluates
-exactly the requested simulation budget, including a final partial population.
-Complete populations update the mean, covariance, and step size; if the optimizer
-stops early, it restarts within the remaining budget. Seeds use a local NumPy
-generator, including seed 0, without changing global random state.
-
-It also restarts when stuck: when the generation-median fitness has not improved
-(relative tolerance 1e-3) for 4 complete generations, or when all step sizes are
-below 1e-3. `search/cma_es.py` holds this optimizer; `robustness_guided_search` is
-its no-archive configuration.
-
-The objective is unchanged: minimize aggregate safety robustness for non-collisions
-and `-10 - impact_speed` for collisions. This is a severity-aware objective, not
-formal robustness alone. All existing methods use that score. The diversity
-method (`diversity_aware_search`) mutates archived failures; it is not CMA-ES, so the
-three-way comparison alone does not isolate archive effects. The archive ablation does.
-
-The saved top-level experiment results use the previous local-search baseline;
-they do not measure this CMA-ES implementation. Write new runs to a separate
-folder, for example:
-
-```bash
-MPLBACKEND=Agg python -m aeb_falsification.experiment_runner --budget 100 --seeds 10 --output-dir experiment_results/my_run
-```
-
-Implementation follows the [pycma ask/tell interface](https://cma-es.github.io/apidocs-pycma/cma.evolution_strategy.CMAEvolutionStrategy.html).
-
-
-The 100-budget, 10-seed comparison from before the foundation fixes is in `experiment_results/cma_es/`; it used the old controller, TTC limit, scenario space and archive categories. Coverage excludes safe outcomes, impact speed is in km/h, and plot dots show individual runs. `settings.json` documents settings and metric definitions. Earlier top-level results remain historical.
-
-
-## Archive-guided CMA-ES and ablation
-
-`archive_guided_cma_search` is the same CMA-ES with two additions that read the
-failure archive: a novelty bonus of 30 for reaching a new failure category (so it
-outranks every known category), and restarts centred on the worst failure of the
-least-visited category (70% of restarts; the rest are uniform). Switching both off
-gives exactly `robustness_guided_search`.
-
-```bash
-python -m aeb_falsification.ablation                                   # 30 held-out seeds, budget 100
-python -m aeb_falsification.ablation --noise per_evaluation fixed     --output-dir experiment_results/ablation                           # also the noise-seed study
-```
-
-It runs CMA-ES without stall restarts, the baseline, each archive component alone,
-and both together, with random and archive-mutation search as references. It writes
-`summary.csv`, `comparison.csv` (paired differences against the baseline, bootstrap
-CIs, Holm-corrected permutation p-values), `ablation.png`, `results.md`, and
-`settings.json`. Settings were tuned on seeds 5000–5029; the default evaluation
-seeds are 6000–6029, and seeds 2000–2029 remain unused. Results are in
-`experiment_results/ablation/` (budget 100) and `experiment_results/ablation_300/`.
-The method write-up is `report/method.md`.
-
-**Noise seed.** Every simulation now gets its own reproducible noise seed, derived
-from the run seed and evaluation index (`noise="per_evaluation"`, the default for all
-methods). Previously one seed was reused for a whole run, so every simulation saw the
-same noise sequence. Pass `noise="fixed"` for the old behaviour. Saved scenarios carry
-their seed, so replay is unaffected. `experiment_results/task1_defaults/` is the
-three-method comparison rerun with these defaults.
-
-## Validation and demo (Task 3)
-
-`aeb_falsification.validation_demo` picks ten saved failures from the final runs (the
-most severe per failure type and cause) plus three safe near misses. It replays each
-one, re-simulates it with its cause removed, checks the outcome against a kinematic
-hand calculation, and renders `demo.mp4` (or `demo.gif` without ffmpeg; `pip install
-imageio-ffmpeg` provides one). Results are in `experiment_results/validation_demo/`
-and the write-up in `report/validation_limitations_future.md`. CARLA was not run: it
-needs Linux or Windows with a dedicated GPU. Same overwrite rule as the analysis script.
+The simulator, search methods, archive, experiments, replay, analysis, and interactive 2D viewer are implemented. CARLA integration is optional future work.

@@ -6,21 +6,21 @@
 |---|---:|---:|---:|---:|---:|---:|
 | Random (reference) | 21.8 ± 1.9 | 40.8 | 67.1 | 0.0 | 0.0 | 95% |
 | Archive mutation search (reference) | 26.1 ± 2.5 | 45.5 | 140.7 | 0.0 | 0.0 | 96% |
-| CMA-ES, no stall restarts | 11.4 ± 3.4 | 46.9 | 274.3 | 0.0 | 0.0 | 97% |
-| CMA-ES (no archive) | 17.4 ± 3.7 | 46.4 | 232.1 | 1.4 | 0.0 | 96% |
-| + archive novelty fitness | 20.6 ± 3.6 | 45.8 | 210.4 | 2.0 | 0.0 | 96% |
-| + archive restarts | 15.1 ± 3.2 | 46.3 | 253.1 | 1.3 | 0.9 | 96% |
-| + both (archive-guided CMA-ES) | 19.8 ± 4.2 | 45.4 | 220.7 | 2.0 | 1.3 | 96% |
+| CMA-ES, no stall restarts | 12.0 ± 2.9 | 47.1 | 276.3 | 0.0 | 0.0 | 96% |
+| CMA-ES (no archive) | 14.8 ± 3.3 | 46.8 | 264.4 | 0.6 | 0.0 | 96% |
+| + archive novelty fitness | 19.1 ± 5.3 | 45.9 | 226.1 | 1.5 | 0.0 | 96% |
+| + archive restarts | 14.5 ± 3.2 | 46.7 | 268.1 | 0.7 | 0.5 | 95% |
+| + both (archive-guided CMA-ES) | 18.0 ± 5.7 | 45.7 | 237.4 | 1.6 | 1.1 | 97% |
 
 Paired difference against plain CMA-ES (95% bootstrap CI; Holm-corrected p):
 
 | Arm | Δ categories | Δ worst impact (km/h) |
 |---|---|---|
-| Random (reference) | +4.5 [+3.1, +5.9], p=0.0003 | -5.5 [-6.3, -4.8], p=0.0003 |
-| Archive mutation search (reference) | +8.7 [+7.3, +10.1], p=0.0003 | -0.9 [-1.4, -0.4], p=0.0062 |
-| CMA-ES, no stall restarts | -5.9 [-7.2, -4.8], p=0.0003 | +0.5 [+0.3, +0.7], p=0.0003 |
-| + archive novelty fitness | +3.2 [+1.3, +5.1], p=0.0083 | -0.6 [-1.1, -0.1], p=0.07 |
-| + archive restarts | -2.3 [-3.5, -1.0], p=0.0063 | -0.1 [-0.5, +0.3], p=0.72 |
-| + both (archive-guided CMA-ES) | +2.4 [+0.2, +4.5], p=0.042 | -1.0 [-1.6, -0.4], p=0.0088 |
+| Random (reference) | +7.0 [+5.8, +8.2], p=0.0003 | -6.0 [-6.7, -5.2], p=0.0003 |
+| Archive mutation search (reference) | +11.2 [+9.9, +12.5], p=0.0003 | -1.3 [-1.7, -0.9], p=0.0003 |
+| CMA-ES, no stall restarts | -2.9 [-4.4, -1.5], p=0.0004 | +0.2 [+0.1, +0.4], p=0.0069 |
+| + archive novelty fitness | +4.2 [+1.8, +6.6], p=0.0066 | -0.9 [-1.5, -0.3], p=0.02 |
+| + archive restarts | -0.3 [-1.8, +1.0], p=0.72 | -0.1 [-0.3, +0.1], p=0.5 |
+| + both (archive-guided CMA-ES) | +3.2 [+0.7, +5.7], p=0.044 | -1.1 [-1.5, -0.6], p=0.0012 |
 
 Categories are failure-only archive cells (outcome × severity bin × friction × sensor region). Impact is ego speed at contact; 0 when a run has no collision. Reseeding re-simulates each archived worst failure with 5 fresh noise seeds.

@@ -80,7 +80,7 @@
   "sigma0": 0.2,
   "restart_sigma": 0.15,
   "stall_generations": 4,
-  "stall_statistic": "generation median",
+  "stall_statistic": "rolling median of up to stall_generations generation medians",
   "stall_tolerance_relative": 0.001,
   "min_step": 0.001,
   "restart_exploration": 0.3,
@@ -131,8 +131,9 @@
  },
  "versions": {
   "cma": "4.6.0",
-  "numpy": "2.4.2",
+  "numpy": "2.5.5",
   "matplotlib": "3.11.2"
  },
- "statistics": "paired vs cma on same seeds; mean difference, 95% bootstrap CI, two-sided sign-flip permutation p (20000 resamples), Holm per metric and noise mode"
+ "statistics": "paired vs cma on same seeds; mean difference, 95% bootstrap CI, two-sided sign-flip permutation p (20000 resamples), Holm per metric and noise mode",
+ "generating_algorithm_commit": "bbb73d2be799a778545a4f86965b7a2100d468cd"
 }

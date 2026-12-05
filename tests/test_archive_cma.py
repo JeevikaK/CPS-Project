@@ -116,7 +116,11 @@ class ArchiveGuidedCmaTests(unittest.TestCase):
         self.assertEqual(fitness, [score - 30, score, score])
 
     def test_archive_restarts_are_seeded_from_failures(self):
-        result = archive_guided_cma_search(300, seed=5, restart_exploration=0.0)
+        # Force a known collision plateau rather than assuming an adapting real
+        # search must stall before evaluation 300.
+        crash = Scenario(20, 8, 0, .35, .5, 0, 1)
+        with patch.object(module, "simulate", return_value=simulate(crash)):
+            result = archive_guided_cma_search(300, seed=5, restart_exploration=0.0)
         self.assertGreater(result.optimizer.restarts, 0)
         self.assertEqual(result.optimizer.archive_seeded_restarts, result.optimizer.restarts)
 

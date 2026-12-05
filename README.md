@@ -64,6 +64,8 @@ See [viewer instructions](viewer/README.md) for details.
 - [Final results](experiment_results/final/)
 - [Methods](report/method.md)
 - [Experiments and analysis](report/experiments_results.md)
+- [Validation cases and demo video](experiment_results/validation_demo/) (10 representative failures and 3 safe cases: replayed, cause removed, checked by hand)
+- [Related work](report/related_work.md) · [Validation, limitations and future work](report/validation_limitations_future.md)
 
 ## Setup
 
@@ -82,6 +84,7 @@ python -m aeb_falsification \
 python -m unittest discover -s tests -v
 node tests/viewer-controls.cjs
 python -m aeb_falsification.final_results
+python -m aeb_falsification.validation_demo --output-dir experiment_results/validation_demo
 ```
 
 To regenerate the replay:

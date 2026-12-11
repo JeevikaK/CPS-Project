@@ -1,0 +1,941 @@
+{
+ "cases_file": "experiment_results/validation_demo/cases.json",
+ "town": "Town04",
+ "vehicle": "vehicle.lincoln.mkz_2020",
+ "full_brake_decel": 9.985449255987291,
+ "brakes": {
+  "brake_scale": 6.0,
+  "decel_per_unit_tire_friction": 7.510598367569811,
+  "tire_per_mu": 1.3061542529499155,
+  "pedal_map": {
+   "pedals": [
+    0.0,
+    0.02,
+    0.03,
+    0.04,
+    0.05,
+    0.06,
+    0.07,
+    0.08,
+    0.09,
+    0.1,
+    0.11,
+    0.12,
+    0.13,
+    1.0
+   ],
+   "decels": [
+    0.0,
+    0.8987760477208472,
+    1.0982353059214316,
+    1.3318507582970678,
+    1.5869878117834706,
+    3.3417961526397835,
+    4.9930098969849475,
+    5.13861125799719,
+    5.289038506248491,
+    5.43752519861715,
+    5.5837275478120985,
+    5.735148059063726,
+    8.21000425043877,
+    9.985449255987291
+   ],
+   "raw": {
+    "0.02": 0.8987760477208472,
+    "0.03": 1.0982353059214316,
+    "0.04": 1.3318507582970678,
+    "0.05": 1.5869878117834706,
+    "0.06": 3.3417961526397835,
+    "0.07": 4.9930098969849475,
+    "0.08": 5.13861125799719,
+    "0.09": 5.289038506248491,
+    "0.1": 5.43752519861715,
+    "0.11": 5.5837275478120985,
+    "0.12": 5.735148059063726,
+    "0.13": 8.21000425043877,
+    "0.14": 9.985449255987291,
+    "0.16": 9.985449255987291
+   }
+  },
+  "full_brake_by_friction": {
+   "1.0": 9.985449255987291,
+   "0.75": 7.347600822789933,
+   "0.5": 4.734758077797352,
+   "0.35": 3.171647603495036
+  },
+  "tracking_check": {
+   "1.0": {
+    "warning": 4.011673875353828,
+    "emergency": 9.93297959537512
+   },
+   "0.5": {
+    "warning": 3.8386089663513534,
+    "emergency": 4.723676541197685
+   }
+  }
+ },
+ "simulation": {
+  "dt": 0.05,
+  "horizon": 10.0,
+  "target_speed": 15.0,
+  "warning_ttc": 3.0,
+  "emergency_ttc": 1.5,
+  "minimum_ttc": 1.0,
+  "minimum_separation": 2.0,
+  "resume_distance": 10.0,
+  "collision_distance": 0.0,
+  "maximum_acceleration": 2.0,
+  "normal_braking": -4.0,
+  "emergency_braking": -8.0,
+  "maximum_sensor_delay": 0.5,
+  "distance_scale": 1.0,
+  "ttc_scale": 1.0
+ },
+ "cases": [
+  {
+   "case_id": "F1",
+   "title": "Collision \u00b7 cause: Low friction (under-braking)",
+   "cause": "low_friction",
+   "found": {
+    "mu": 0.35,
+    "simulator": {
+     "failure_type": "collision",
+     "collision": true,
+     "impact_speed_kmh": 48.16770388202613,
+     "min_gap": 0.0,
+     "min_ttc": 0.0,
+     "emergency_time": 3.0,
+     "peak_deceleration": 2.807330894929782,
+     "max_lateral_offset": null,
+     "max_walker_position_error": null,
+     "warning_deceleration": 1.4036654474648909,
+     "emergency_deceleration": 2.807330894929783
+    },
+    "carla": {
+     "failure_type": "unsafe_separation",
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 1.3779930324436833,
+     "min_ttc": 0.926654496332416,
+     "emergency_time": 4.7,
+     "peak_deceleration": 6.1523138421920915,
+     "max_lateral_offset": 0.0007209411337818494,
+     "max_walker_position_error": 0.07237696479236888,
+     "warning_deceleration": 3.1733239000655544,
+     "emergency_deceleration": 3.195433060535263
+    },
+    "agree": false
+   },
+   "removed": {
+    "mu": 1.0,
+    "simulator": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 6.6260357899741535,
+     "min_ttc": 2.2056782151423704,
+     "emergency_time": null,
+     "peak_deceleration": 4.0,
+     "max_lateral_offset": null,
+     "max_walker_position_error": null,
+     "warning_deceleration": 4.0,
+     "emergency_deceleration": null
+    },
+    "carla": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 7.212584179482741,
+     "min_ttc": 1.901377736208085,
+     "emergency_time": null,
+     "peak_deceleration": 9.173594043401527,
+     "max_lateral_offset": 0.0004516118008766057,
+     "max_walker_position_error": 0.07349516301377435,
+     "warning_deceleration": 3.9486215385065564,
+     "emergency_deceleration": null
+    },
+    "agree": true
+   }
+  },
+  {
+   "case_id": "F2",
+   "title": "Collision \u00b7 cause: Sensor delay (late braking)",
+   "cause": "sensor_delay",
+   "found": {
+    "mu": 0.75,
+    "simulator": {
+     "failure_type": "collision",
+     "collision": true,
+     "impact_speed_kmh": 19.801368004649046,
+     "min_gap": 0.0,
+     "min_ttc": 0.0,
+     "emergency_time": 0.9,
+     "peak_deceleration": 5.9659676628239975,
+     "max_lateral_offset": null,
+     "max_walker_position_error": null,
+     "warning_deceleration": 2.982983831411999,
+     "emergency_deceleration": 5.9659676628239975
+    },
+    "carla": {
+     "failure_type": "unsafe_separation",
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 1.9603886798315573,
+     "min_ttc": 0.731958660624256,
+     "emergency_time": 0.9500000000000001,
+     "peak_deceleration": 7.326772297780906,
+     "max_lateral_offset": 0.00030968949408105573,
+     "max_walker_position_error": 0.09060769481116893,
+     "warning_deceleration": 3.918925317808265,
+     "emergency_deceleration": 7.284801157171307
+    },
+    "agree": false
+   },
+   "removed": {
+    "mu": 0.75,
+    "simulator": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 3.498257850010809,
+     "min_ttc": 1.0830333434413877,
+     "emergency_time": 0.25,
+     "peak_deceleration": 5.9659676628239975,
+     "max_lateral_offset": null,
+     "max_walker_position_error": null,
+     "warning_deceleration": null,
+     "emergency_deceleration": 5.965967662823997
+    },
+    "carla": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 6.482113121533972,
+     "min_ttc": 1.330830434570609,
+     "emergency_time": 0.25,
+     "peak_deceleration": 7.652814957380443,
+     "max_lateral_offset": 0.00025561626801362536,
+     "max_walker_position_error": 0.09016375669231991,
+     "warning_deceleration": null,
+     "emergency_deceleration": 7.313798255880378
+    },
+    "agree": true
+   }
+  },
+  {
+   "case_id": "F3",
+   "title": "Collision \u00b7 cause: Friction + delay (either fix works)",
+   "cause": "friction_and_delay",
+   "found": {
+    "mu": 0.42,
+    "simulator": {
+     "failure_type": "collision",
+     "collision": true,
+     "impact_speed_kmh": 17.99949090556987,
+     "min_gap": 0.0,
+     "min_ttc": 0.0,
+     "emergency_time": 3.4000000000000004,
+     "peak_deceleration": 3.379579604084744,
+     "max_lateral_offset": null,
+     "max_walker_position_error": null,
+     "warning_deceleration": 1.6897898020423718,
+     "emergency_deceleration": 3.3795796040847437
+    },
+    "carla": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 6.321846766296812,
+     "min_ttc": 2.3207701182624967,
+     "emergency_time": null,
+     "peak_deceleration": 6.809589684906627,
+     "max_lateral_offset": 0.00030379024947180255,
+     "max_walker_position_error": 0.043194822337824235,
+     "warning_deceleration": 3.798900129043317,
+     "emergency_deceleration": null
+    },
+    "agree": false
+   },
+   "removed": {
+    "mu": 1.0,
+    "simulator": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 7.956201863396352,
+     "min_ttc": 2.577703779261113,
+     "emergency_time": null,
+     "peak_deceleration": 4.0,
+     "max_lateral_offset": null,
+     "max_walker_position_error": null,
+     "warning_deceleration": 4.0,
+     "emergency_deceleration": null
+    },
+    "carla": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 6.52490552226444,
+     "min_ttc": 2.403087571698478,
+     "emergency_time": null,
+     "peak_deceleration": 9.338100335597607,
+     "max_lateral_offset": 0.0002905381955002895,
+     "max_walker_position_error": 0.043212526841472254,
+     "warning_deceleration": 3.9533524672270537,
+     "emergency_deceleration": null
+    },
+    "agree": true
+   }
+  },
+  {
+   "case_id": "F4",
+   "title": "Collision \u00b7 cause: Other combination",
+   "cause": "other_combination",
+   "found": {
+    "mu": 0.62,
+    "simulator": {
+     "failure_type": "collision",
+     "collision": true,
+     "impact_speed_kmh": 39.37291919167677,
+     "min_gap": 0.0,
+     "min_ttc": 0.0,
+     "emergency_time": 1.3,
+     "peak_deceleration": 4.971016016390903,
+     "max_lateral_offset": null,
+     "max_walker_position_error": null,
+     "warning_deceleration": 2.4855080081954517,
+     "emergency_deceleration": 4.971016016390903
+    },
+    "carla": {
+     "failure_type": "collision",
+     "collision": true,
+     "impact_speed_kmh": 18.878933184197557,
+     "min_gap": 0.0,
+     "min_ttc": 0.0,
+     "emergency_time": 1.55,
+     "peak_deceleration": 7.8289556935764,
+     "max_lateral_offset": 0.0004917671574879989,
+     "max_walker_position_error": 0.06947589070043136,
+     "warning_deceleration": 3.690662312652546,
+     "emergency_deceleration": 6.06840698736675
+    },
+    "agree": true
+   },
+   "removed": {
+    "mu": 1.0,
+    "simulator": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 7.5271587688806605,
+     "min_ttc": 1.4470447682206937,
+     "emergency_time": 0.8,
+     "peak_deceleration": 8.0,
+     "max_lateral_offset": null,
+     "max_walker_position_error": null,
+     "warning_deceleration": 4.0,
+     "emergency_deceleration": 8.0
+    },
+    "carla": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 7.138395635894643,
+     "min_ttc": 1.385653631321388,
+     "emergency_time": 0.75,
+     "peak_deceleration": 10.001855104505992,
+     "max_lateral_offset": 0.0005881110088523656,
+     "max_walker_position_error": 0.045117995222611285,
+     "warning_deceleration": 3.1064639672405607,
+     "emergency_deceleration": 8.005715280455004
+    },
+    "agree": true
+   }
+  },
+  {
+   "case_id": "F5",
+   "title": "Unsafe separation \u00b7 cause: Low friction (under-braking)",
+   "cause": "low_friction",
+   "found": {
+    "mu": 0.52,
+    "simulator": {
+     "failure_type": "unsafe_separation",
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 0.001498666766579504,
+     "min_ttc": 0.025514930849807146,
+     "emergency_time": 4.05,
+     "peak_deceleration": 4.148737709451164,
+     "max_lateral_offset": null,
+     "max_walker_position_error": null,
+     "warning_deceleration": 2.0743688547255816,
+     "emergency_deceleration": 4.148737709451163
+    },
+    "carla": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 7.901969028446098,
+     "min_ttc": 2.5231168450108834,
+     "emergency_time": null,
+     "peak_deceleration": 6.849543610250948,
+     "max_lateral_offset": 0.0005810240292660751,
+     "max_walker_position_error": 0.05706629187355361,
+     "warning_deceleration": 3.9483371841837864,
+     "emergency_deceleration": null
+    },
+    "agree": false
+   },
+   "removed": {
+    "mu": 1.0,
+    "simulator": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 8.567223272145299,
+     "min_ttc": 2.722325298828937,
+     "emergency_time": null,
+     "peak_deceleration": 4.0,
+     "max_lateral_offset": null,
+     "max_walker_position_error": null,
+     "warning_deceleration": 4.0,
+     "emergency_deceleration": null
+    },
+    "carla": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 7.94058786363907,
+     "min_ttc": 2.5426004973910388,
+     "emergency_time": null,
+     "peak_deceleration": 9.18257246988654,
+     "max_lateral_offset": 0.0013342906871329774,
+     "max_walker_position_error": 0.05844598065485229,
+     "warning_deceleration": 3.9493050435969423,
+     "emergency_deceleration": null
+    },
+    "agree": true
+   }
+  },
+  {
+   "case_id": "F6",
+   "title": "Unsafe separation \u00b7 cause: Friction + delay (either fix works)",
+   "cause": "friction_and_delay",
+   "found": {
+    "mu": 0.5,
+    "simulator": {
+     "failure_type": "unsafe_separation",
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 0.00040274787396299416,
+     "min_ttc": 0.00891476420393575,
+     "emergency_time": 5.1000000000000005,
+     "peak_deceleration": 3.994029542773182,
+     "max_lateral_offset": null,
+     "max_walker_position_error": null,
+     "warning_deceleration": 1.9970147713865907,
+     "emergency_deceleration": 3.9940295427731813
+    },
+    "carla": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 6.930441025409591,
+     "min_ttc": 2.4832208068761723,
+     "emergency_time": null,
+     "peak_deceleration": 4.487216924826969,
+     "max_lateral_offset": 0.000457818150970013,
+     "max_walker_position_error": 0.055675776768481455,
+     "warning_deceleration": 3.9487351112134803,
+     "emergency_deceleration": null
+    },
+    "agree": false
+   },
+   "removed": {
+    "mu": 1.0,
+    "simulator": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 8.354666839908703,
+     "min_ttc": 2.575725491025982,
+     "emergency_time": null,
+     "peak_deceleration": 4.0,
+     "max_lateral_offset": null,
+     "max_walker_position_error": null,
+     "warning_deceleration": 4.0,
+     "emergency_deceleration": null
+    },
+    "carla": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 7.250993547707827,
+     "min_ttc": 2.493009188005735,
+     "emergency_time": null,
+     "peak_deceleration": 9.11557771555311,
+     "max_lateral_offset": 0.0002873314140465766,
+     "max_walker_position_error": 0.055689428927692575,
+     "warning_deceleration": 3.9441425157865018,
+     "emergency_deceleration": null
+    },
+    "agree": true
+   }
+  },
+  {
+   "case_id": "F7",
+   "title": "Unsafe separation \u00b7 cause: Sensor delay (late braking)",
+   "cause": "sensor_delay",
+   "found": {
+    "mu": 0.79,
+    "simulator": {
+     "failure_type": "unsafe_separation",
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 0.012180250813351279,
+     "min_ttc": 0.06191340927253721,
+     "emergency_time": 0.7000000000000001,
+     "peak_deceleration": 6.291400129178637,
+     "max_lateral_offset": null,
+     "max_walker_position_error": null,
+     "warning_deceleration": 3.1457000645893185,
+     "emergency_deceleration": 6.291400129178637
+    },
+    "carla": {
+     "failure_type": "unsafe_ttc",
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 2.7059172045743276,
+     "min_ttc": 0.8361309790911396,
+     "emergency_time": 0.7000000000000001,
+     "peak_deceleration": 9.810666956797036,
+     "max_lateral_offset": 0.00023830140852965087,
+     "max_walker_position_error": 0.03620018212421883,
+     "warning_deceleration": 3.8289668516438224,
+     "emergency_deceleration": 7.709496896259513
+    },
+    "agree": false
+   },
+   "removed": {
+    "mu": 0.79,
+    "simulator": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 3.9837579308898228,
+     "min_ttc": 1.1252397007707766,
+     "emergency_time": 0.15000000000000002,
+     "peak_deceleration": 6.291400129178637,
+     "max_lateral_offset": null,
+     "max_walker_position_error": null,
+     "warning_deceleration": null,
+     "emergency_deceleration": 6.291400129178637
+    },
+    "carla": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 6.4223011818129585,
+     "min_ttc": 1.3490482148277678,
+     "emergency_time": 0.15000000000000002,
+     "peak_deceleration": 8.94239468562516,
+     "max_lateral_offset": 0.00023830140852965087,
+     "max_walker_position_error": 0.03620018212421883,
+     "warning_deceleration": null,
+     "emergency_deceleration": 7.75009222134655
+    },
+    "agree": true
+   }
+  },
+  {
+   "case_id": "F8",
+   "title": "Unsafe TTC \u00b7 cause: Friction + delay (either fix works)",
+   "cause": "friction_and_delay",
+   "found": {
+    "mu": 0.91,
+    "simulator": {
+     "failure_type": "unsafe_ttc",
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 2.0560727124793416,
+     "min_ttc": 0.7497624282974117,
+     "emergency_time": 1.0,
+     "peak_deceleration": 7.315046177551571,
+     "max_lateral_offset": null,
+     "max_walker_position_error": null,
+     "warning_deceleration": 3.657523088775785,
+     "emergency_deceleration": 7.315046177551571
+    },
+    "carla": {
+     "failure_type": "unsafe_ttc",
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 4.412461438542948,
+     "min_ttc": 0.9853356806633644,
+     "emergency_time": 0.9500000000000001,
+     "peak_deceleration": 11.489550470211475,
+     "max_lateral_offset": 0.0005361432364416885,
+     "max_walker_position_error": 0.04222692197654965,
+     "warning_deceleration": 3.5227645354364947,
+     "emergency_deceleration": 9.045384069754634
+    },
+    "agree": true
+   },
+   "removed": {
+    "mu": 1.0,
+    "simulator": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 4.005483127368766,
+     "min_ttc": 1.0006993456968374,
+     "emergency_time": 1.0,
+     "peak_deceleration": 8.0,
+     "max_lateral_offset": null,
+     "max_walker_position_error": null,
+     "warning_deceleration": 4.0,
+     "emergency_deceleration": 8.0
+    },
+    "carla": {
+     "failure_type": "unsafe_ttc",
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 3.3305025434767845,
+     "min_ttc": 0.9081844257617439,
+     "emergency_time": 0.9500000000000001,
+     "peak_deceleration": 11.803645728602131,
+     "max_lateral_offset": 0.001325215067371488,
+     "max_walker_position_error": 0.042234958086382335,
+     "warning_deceleration": 3.5412057869194604,
+     "emergency_deceleration": 8.002593575686147
+    },
+    "agree": false
+   }
+  },
+  {
+   "case_id": "F9",
+   "title": "Unsafe TTC \u00b7 cause: Sensor delay (late braking)",
+   "cause": "sensor_delay",
+   "found": {
+    "mu": 1.0,
+    "simulator": {
+     "failure_type": "unsafe_ttc",
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 2.0181070196288786,
+     "min_ttc": 0.7103158668895986,
+     "emergency_time": 1.3,
+     "peak_deceleration": 8.0,
+     "max_lateral_offset": null,
+     "max_walker_position_error": null,
+     "warning_deceleration": 4.0,
+     "emergency_deceleration": 8.0
+    },
+    "carla": {
+     "failure_type": "unsafe_separation",
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 1.2030564142387812,
+     "min_ttc": 0.5455600019813918,
+     "emergency_time": 1.25,
+     "peak_deceleration": 9.964245244672618,
+     "max_lateral_offset": 0.0010942279317376347,
+     "max_walker_position_error": 0.04360209166833329,
+     "warning_deceleration": 3.6896607285247622,
+     "emergency_deceleration": 7.997819744821628
+    },
+    "agree": false
+   },
+   "removed": {
+    "mu": 1.0,
+    "simulator": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 7.283895392264267,
+     "min_ttc": 1.3494488365740847,
+     "emergency_time": 0.6000000000000001,
+     "peak_deceleration": 8.0,
+     "max_lateral_offset": null,
+     "max_walker_position_error": null,
+     "warning_deceleration": 4.0,
+     "emergency_deceleration": 8.0
+    },
+    "carla": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 7.135430051800734,
+     "min_ttc": 1.3309819040773871,
+     "emergency_time": 0.5,
+     "peak_deceleration": 10.078466162639437,
+     "max_lateral_offset": 0.001112475426634063,
+     "max_walker_position_error": 0.04360209166833329,
+     "warning_deceleration": 2.7360126920454775,
+     "emergency_deceleration": 8.006888732897577
+    },
+    "agree": true
+   }
+  },
+  {
+   "case_id": "F10",
+   "title": "Unsafe TTC \u00b7 cause: Sensor noise (missed detection)",
+   "cause": "sensor_noise",
+   "found": {
+    "mu": 0.95,
+    "simulator": {
+     "failure_type": "unsafe_ttc",
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 2.345829190465018,
+     "min_ttc": 0.7849610446045224,
+     "emergency_time": 0.2,
+     "peak_deceleration": 7.613365516636189,
+     "max_lateral_offset": null,
+     "max_walker_position_error": null,
+     "warning_deceleration": null,
+     "emergency_deceleration": 7.613365516636189
+    },
+    "carla": {
+     "failure_type": "unsafe_ttc",
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 3.537365940069207,
+     "min_ttc": 0.9363610992019583,
+     "emergency_time": 0.2,
+     "peak_deceleration": 9.870861191637275,
+     "max_lateral_offset": 0.0004810308993157264,
+     "max_walker_position_error": 0.04128381175655704,
+     "warning_deceleration": null,
+     "emergency_deceleration": 8.006198072594875
+    },
+    "agree": true
+   },
+   "removed": {
+    "mu": 0.95,
+    "simulator": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 4.225238703978572,
+     "min_ttc": 1.0534873541290746,
+     "emergency_time": 0.0,
+     "peak_deceleration": 7.613365516636189,
+     "max_lateral_offset": null,
+     "max_walker_position_error": null,
+     "warning_deceleration": null,
+     "emergency_deceleration": 7.613365516636188
+    },
+    "carla": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 5.22804943314605,
+     "min_ttc": 1.1388475970762744,
+     "emergency_time": 0.0,
+     "peak_deceleration": 8.540610169645078,
+     "max_lateral_offset": 0.0004810308993157264,
+     "max_walker_position_error": 0.04128381175655704,
+     "warning_deceleration": null,
+     "emergency_deceleration": 8.034357162465648
+    },
+    "agree": true
+   }
+  },
+  {
+   "case_id": "S1",
+   "title": "Safe \u00b7 good conditions",
+   "cause": null,
+   "found": {
+    "mu": 0.89,
+    "simulator": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 4.9240041766850915,
+     "min_ttc": 1.1741153062216974,
+     "emergency_time": 0.4,
+     "peak_deceleration": 7.144653372324018,
+     "max_lateral_offset": null,
+     "max_walker_position_error": null,
+     "warning_deceleration": null,
+     "emergency_deceleration": 7.144653372324018
+    },
+    "carla": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 6.6594858843669495,
+     "min_ttc": 1.2825850578350546,
+     "emergency_time": 0.4,
+     "peak_deceleration": 9.020560037766856,
+     "max_lateral_offset": 0.005925002417459524,
+     "max_walker_position_error": 0.03959632547356762,
+     "warning_deceleration": null,
+     "emergency_deceleration": 8.83811429546584
+    },
+    "agree": true
+   },
+   "removed": {
+    "mu": 1.0,
+    "simulator": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 7.453021108426704,
+     "min_ttc": 1.3998319216514865,
+     "emergency_time": 0.30000000000000004,
+     "peak_deceleration": 8.0,
+     "max_lateral_offset": null,
+     "max_walker_position_error": null,
+     "warning_deceleration": null,
+     "emergency_deceleration": 8.0
+    },
+    "carla": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 7.0382856761730075,
+     "min_ttc": 1.3836481134920662,
+     "emergency_time": 0.25,
+     "peak_deceleration": 10.313042547267948,
+     "max_lateral_offset": 0.0005529349714308296,
+     "max_walker_position_error": 0.039587317147180556,
+     "warning_deceleration": null,
+     "emergency_deceleration": 8.00103743184534
+    },
+    "agree": true
+   }
+  },
+  {
+   "case_id": "S2",
+   "title": "Safe \u00b7 low friction, still safe",
+   "cause": null,
+   "found": {
+    "mu": 0.36,
+    "simulator": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 2.0270676204206737,
+     "min_ttc": 1.1795582901911852,
+     "emergency_time": 2.6500000000000004,
+     "peak_deceleration": 2.9137212305318245,
+     "max_lateral_offset": null,
+     "max_walker_position_error": null,
+     "warning_deceleration": 1.456860615265912,
+     "emergency_deceleration": 2.913721230531824
+    },
+    "carla": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 7.84010080472417,
+     "min_ttc": 2.7490163450967775,
+     "emergency_time": null,
+     "peak_deceleration": 5.759041830652334,
+     "max_lateral_offset": 0.00033345062044176643,
+     "max_walker_position_error": 0.035161215907166365,
+     "warning_deceleration": 3.2708662901599803,
+     "emergency_deceleration": null
+    },
+    "agree": true
+   },
+   "removed": {
+    "mu": 1.0,
+    "simulator": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 7.384230881047053,
+     "min_ttc": 2.938497163976127,
+     "emergency_time": null,
+     "peak_deceleration": 4.0,
+     "max_lateral_offset": null,
+     "max_walker_position_error": null,
+     "warning_deceleration": 4.0,
+     "emergency_deceleration": null
+    },
+    "carla": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 8.598539954243678,
+     "min_ttc": 2.857067926543638,
+     "emergency_time": null,
+     "peak_deceleration": 11.677027082619666,
+     "max_lateral_offset": 0.00033337018816581576,
+     "max_walker_position_error": 0.03516646676187207,
+     "warning_deceleration": 3.982139987685362,
+     "emergency_deceleration": null
+    },
+    "agree": true
+   }
+  },
+  {
+   "case_id": "S3",
+   "title": "Safe \u00b7 late, noisy sensor, still safe",
+   "cause": null,
+   "found": {
+    "mu": 0.62,
+    "simulator": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 2.5208936998662566,
+     "min_ttc": 1.0064295107871013,
+     "emergency_time": 3.1,
+     "peak_deceleration": 4.976408701478938,
+     "max_lateral_offset": null,
+     "max_walker_position_error": null,
+     "warning_deceleration": 2.488204350739469,
+     "emergency_deceleration": 4.976408701478937
+    },
+    "carla": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 6.400485003391138,
+     "min_ttc": 2.3279583566126196,
+     "emergency_time": null,
+     "peak_deceleration": 5.976992782497065,
+     "max_lateral_offset": 0.00028369088448698676,
+     "max_walker_position_error": 0.04977113161798741,
+     "warning_deceleration": 3.9438374186178047,
+     "emergency_deceleration": null
+    },
+    "agree": true
+   },
+   "removed": {
+    "mu": 1.0,
+    "simulator": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 7.404549652471587,
+     "min_ttc": 2.8361486817865322,
+     "emergency_time": null,
+     "peak_deceleration": 4.0,
+     "max_lateral_offset": null,
+     "max_walker_position_error": null,
+     "warning_deceleration": 4.0,
+     "emergency_deceleration": null
+    },
+    "carla": {
+     "failure_type": null,
+     "collision": false,
+     "impact_speed_kmh": 0.0,
+     "min_gap": 8.452410029412082,
+     "min_ttc": 2.6998340379868466,
+     "emergency_time": null,
+     "peak_deceleration": 8.753616377323796,
+     "max_lateral_offset": 0.00027822440569025275,
+     "max_walker_position_error": 0.04979213478725342,
+     "warning_deceleration": 3.9453631414268924,
+     "emergency_deceleration": null
+    },
+    "agree": true
+   }
+  }
+ ]
+}

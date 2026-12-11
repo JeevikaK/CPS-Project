@@ -1,0 +1,1091 @@
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{proposition}{Proposition}
+\newtheorem{definition}{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}{Remark}
+
+\captionsetup{font=small,labelfont=bf}
+\graphicspath{{figures/}}
+
+\newcommand{\G}{\mathbf{G}}
+\newcommand{\ttc}{\mathrm{TTC}}
+\newcommand{\cov}{\mathrm{Cov}}
+
+\title{Diversity-Aware Falsification of an\\Autonomous Emergency Braking Controller}
+\author{Sanath N Bhargava, Michael Torkaman, Alejandro Marquez Vera,\\
+Jeevika Kiran, Prathiksha Ravibabu Nijamkari, Samarth Rajendra}
+\date{CSCI 513: Autonomous Cyber-Physical Systems, Final Project Report}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Falsification tools search the inputs of a cyber-physical system for a trace that
+violates a temporal-logic requirement, and they usually return one counterexample, the
+most severe one. For testing an autonomous emergency braking (AEB) controller, a
+\emph{set of different} failures is more useful, because each points to a different
+weakness. We formalize this as maximizing \emph{failure coverage}: the number of
+distinct cells, defined by outcome, severity and operating condition, that the
+discovered failures occupy within a fixed simulation budget. We monitor three Signal
+Temporal Logic (STL) requirements on a closed-loop longitudinal model with sensor
+delay, sensor noise and reduced road friction. We restrict the search to scenarios that
+are provably avoidable by ideal braking, and compare four methods: random search,
+robustness-guided CMA-ES with stall restarts, an archive mutation search, and the same
+CMA-ES guided by a failure archive through a rank-dominating novelty bonus. On 30 seeds
+and budgets of 100--1{,}000 simulations, archive mutation reaches the most failure
+categories (33.2 vs.\ 29.1 for random and 23.3 for CMA-ES at 1{,}000 simulations),
+while finding collisions within 1.7\,km/h of CMA-ES in severity. Holding the optimizer fixed, the archive raises
+CMA-ES coverage by 2.8--5.6 categories. Within our model, counterfactual re-simulation
+attributes 47\% of failure categories to low friction alone and 44\% to friction or
+delay, with sensor noise alone almost never sufficient. We validate ten representative
+failures by exact replay, cause removal and an independent kinematic calculation, which
+agrees with the simulator to within 2\,mm in every case. Replayed in CARLA with
+calibrated vehicle dynamics, every delay- or noise-driven failure still violates a
+requirement, though with different severity, but three of the four friction-driven
+failures become safe. This
+exposes a modelling assumption: our simulator weakens every brake command on a slippery
+road, whereas real tyres only cap the strongest ones.
+\end{abstract}
+
+%=====================================================================
+\section{Introduction}
+
+\paragraph{Motivation.}
+An AEB system must brake for a pedestrian ahead late enough to avoid false
+alarms, and early and hard enough to avoid a collision. Its correctness depends on
+conditions it cannot fully observe: the sensor reports the gap with delay and noise,
+and the achievable deceleration depends on road friction. These factors interact in
+the closed loop, so failures occupy irregular regions of a continuous scenario space,
+and exhaustive testing is impossible. Simulation-based falsification addresses this by
+searching the scenario space for requirement violations
+\cite{annpureddy2011staliro,donze2010breach,corso2021survey}. Optimization-driven
+falsification converges on the single most severe failure, however. A tester who
+learns only that ``the car hits the pedestrian at 48\,km/h on ice'' does not learn
+that a 20\,km/h collision also happens on a good road when the sensor is 0.45\,s late.
+The two failures have different causes and need different fixes.
+
+\paragraph{Problem statement.}
+Let $X \subset \mathbb{R}^6$ be a bounded scenario space (\S\ref{sec:model}), $S$ the
+closed-loop AEB system, and $\varphi$ a conjunction of STL safety requirements. Each
+simulation $x \mapsto \xi_x = S(x)$ is deterministic given $x$ and its noise seed.
+Let $F = \{x \in X : \xi_x \not\models \varphi\}$ be the set of failing scenarios and
+$\kappa : F \to C$ a fixed map of failures into a finite set $C$ of failure categories
+(\S\ref{sec:archive}). Given a budget of $N$ simulations, a falsifier chooses
+$x_1, \dots, x_N$ sequentially, each after observing the previous outcomes.
+\begin{itemize}
+  \item \textbf{Input:} $X$, $S$ as a black box, $\varphi$, $\kappa$, $N$.
+  \item \textbf{Output:} the discovered failures $\{x_i\} \cap F$, each replayable,
+        with one representative per reached category.
+  \item \textbf{Primary objective:} maximize the failure coverage
+        $\cov_N = |\{\kappa(x_i) : x_i \in F,\ i \le N\}|$.
+  \item \textbf{Secondary objective:} maximize the worst collision severity found.
+  \item \textbf{Requirements:} every reported failure must be (i) reproducible
+        exactly, (ii) avoidable in principle, so that it reflects the controller and
+        its degraded inputs rather than physically impossible initial conditions, and
+        (iii) explained, meaning we can state which operating condition it needs.
+\end{itemize}
+
+\paragraph{Contributions.}
+(1) A formal problem setup with three STL requirements, a severity-aware score, and a
+proof that the searched scenario space contains only avoidable scenarios
+(Prop.~\ref{prop:avoid}). (2) Archive-guided CMA-ES, whose novelty bonus provably
+ranks every sample that opens a new category above every sample that does not
+(Prop.~\ref{prop:rank}), together with a controlled ablation that isolates the
+archive from the optimizer. (3) A 30-seed evaluation at three budgets with paired
+tests, sensitivity analysis and counterfactual failure attribution. (4) A validation
+of representative failures, including a closed-form check of the simulator
+(Prop.~\ref{prop:hand}), a demo video, and a calibrated replay in CARLA that separates
+the failures that transfer to a real vehicle model from those produced by our friction
+assumption. All results regenerate from one command per experiment.
+
+%=====================================================================
+\section{Background and Related Work}
+
+\subsection{System model}\label{sec:model}
+
+\paragraph{Plant and scenario.}
+An ego vehicle with speed $v(t)$ approaches a pedestrian walking ahead in the same
+lane at constant speed $v_p$. The gap $d(t)$ obeys $\dot d = v_p - v$ and
+$\dot v = \mu' u$, where $u$ is the commanded acceleration, $\mu' = \min(\mu,1)$
+scales braking for road friction $\mu$, and $v$ is clamped at $0$. A scenario is
+$x = (v_e, d_0, v_p, \mu, \tau, \sigma)$: initial ego speed $v_e \in [8,20]$\,m/s,
+initial gap $d_0$, pedestrian speed $v_p \in [0,2]$\,m/s, friction
+$\mu \in [0.35, 1]$, sensor delay $\tau \in [0, 0.5]$\,s and range-noise standard
+deviation $\sigma \in [0,1]$\,m. The range of $d_0$ is given in \S\ref{sec:space}.
+
+\paragraph{Sensor.}
+At sample times $t_k = k\Delta t$ ($\Delta t = 0.05$\,s, horizon 10\,s) the
+controller receives $m_k = \max\bigl(0,\, d(t_k - \tau) + \varepsilon_k\bigr)$ with
+i.i.d.\ $\varepsilon_k \sim \mathcal N(0, \sigma^2)$. The delayed gap is interpolated
+from the true history. Speeds are known exactly.
+
+\paragraph{Controller under test.}
+The AEB controller is a three-mode hybrid automaton with modes
+$q \in \{\mathsf C, \mathsf W, \mathsf E\}$ (cruise, warning brake, emergency brake).
+It uses the estimated time to collision
+$\widehat{\ttc}_k = m_k / (v_k - v_p)$ if $v_k > v_p$ and $\infty$ otherwise. With
+closing condition $\mathit{cl}_k \equiv v_k > v_p$, its transitions at each sample are
+\[
+q_k = \begin{cases}
+\mathsf E & \text{if } m_k \le 2 \;\lor\; \widehat{\ttc}_k \le 1.5 \;\lor\; (q_{k-1} = \mathsf E \land \mathit{cl}_k),\\
+\mathsf W & \text{else if } \widehat{\ttc}_k \le 3.0 \;\lor\; \bigl(q_{k-1} \ne \mathsf C \land (\mathit{cl}_k \lor m_k < d_{\mathrm{res}})\bigr),\\
+\mathsf C & \text{otherwise,}
+\end{cases}
+\]
+with commands $u = -8$, $-4$ and $\mathrm{clip}(0.8(15 - v_k), -4, 2)$\,m/s$^2$,
+respectively. The command is held until the next sample. Braking is \emph{latched}:
+it is released only when the car is no longer closing and the gap has reopened to the
+resume distance $d_{\mathrm{res}} = 10$\,m. Without the latch the vehicle crept into
+the 2\,m limit even with perfect sensing on a dry road. The controller has no friction
+estimate, so its thresholds implicitly assume dry-road deceleration.
+
+\subsection{Signal Temporal Logic and robustness}
+
+STL specifies properties of real-valued signals \cite{maler2004stl}. Its quantitative
+semantics assigns each trace a robustness value $\rho$, whose sign gives satisfaction
+($\rho > 0 \Rightarrow \xi \models \varphi$, $\rho < 0 \Rightarrow \xi \not\models \varphi$)
+and whose magnitude measures the margin \cite{fainekos2009robustness,donze2010robust}.
+For $\G\,(s(t) \ge c)$ the robustness is $\min_t (s(t) - c)$. We monitor:
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Requirement & STL & Robustness \\
+\midrule
+Collision avoidance & $\varphi_c = \G\,(d > 0)$ & $\rho_c = \min_t d(t)$ \\
+Minimum separation & $\varphi_s = \G\,(d \ge 2\,\mathrm{m})$ & $\rho_s = \min_t d(t) - 2$ \\
+Time to collision & $\varphi_T = \G\,(\ttc \ge 1.0\,\mathrm{s})$ & $\rho_T = \min_t \ttc(t) - 1.0$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+Here $\ttc(t) = d(t)/(v(t) - v_p)$ when closing and $\infty$ otherwise, computed from
+the \emph{true} gap. The TTC limit of 1.0\,s is deliberately below the controller's
+1.5\,s emergency trigger, so that correct emergency braking is not itself a violation.
+The aggregate is $\rho = \min(\rho_c/1\,\mathrm m,\ \rho_s/1\,\mathrm m,\ \rho_T/1\,\mathrm s)$
+for $\varphi = \varphi_c \land \varphi_s \land \varphi_T$. Collision avoidance is strict:
+contact ($\rho_c = 0$) is a violation, so we use the collision flag together with $\rho$.
+
+\subsection{Related work}
+
+\paragraph{Falsification.}
+S-TaLiRo \cite{annpureddy2011staliro} and Breach \cite{donze2010breach} established
+robustness-guided falsification: a stochastic optimizer minimizes $\rho$ until it turns
+negative. Later work uses Bayesian optimization \cite{deshmukh2017bo} and Monte Carlo
+tree search \cite{zhang2018mcts}; adaptive stress testing searches for the most likely
+failure \cite{koren2018ast}; Corso et al.\ survey the field \cite{corso2021survey}. Our
+baseline belongs to this family. It is CMA-ES \cite{hansen2001cmaes} with restarts in
+the spirit of \cite{auger2005ipop}.
+
+\paragraph{Diversity.}
+Novelty search rewards new behaviour rather than the objective \cite{lehman2011novelty}.
+MAP-Elites keeps the best solution in each cell of a behaviour grid
+\cite{mouret2015mapelites}, and CMA-ME runs CMA-ES from archive members
+\cite{fontaine2020cmame}. In software testing, DeepHyperion \cite{zohdinasab2021deephyperion}
+and DeepJanus \cite{riccio2020deepjanus} measure success by the regions of behaviour a
+test generator covers. Our failure archive is a MAP-Elites grid over failure outcomes
+and operating conditions, and our novelty bonus adapts novelty search to CMA-ES's
+rank-based selection.
+
+\paragraph{Testing driver assistance.}
+Ben Abdessalem et al.\ tested a pedestrian-detection-based emergency braking system
+with multi-objective search \cite{abdessalem2016ase} and with learnable evolutionary
+algorithms that describe critical regions with decision trees
+\cite{abdessalem2018icse}. AsFault generates roads to break lane keeping
+\cite{gambi2019asfault}. Scenic \cite{fremont2019scenic} and VerifAI
+\cite{dreossi2019verifai} connect scenario specification to falsification, and
+\cite{fremont2020track} carried falsified scenarios onto a test track. High-fidelity
+simulators such as CARLA \cite{dosovitskiy2017carla} provide the fidelity that our
+model lacks (\S\ref{sec:discussion}).
+
+\paragraph{Our position.}
+Prior AEB testing optimizes severity or the first failure. Prior quality-diversity
+testing mostly targets image classifiers or lane keeping. We combine them for AEB, with
+categories defined jointly by outcome, severity and operating condition. We add a
+same-optimizer ablation that isolates the archive's effect, and counterfactual
+attribution that separates \emph{where} a failure occurs from \emph{why}.
+
+%=====================================================================
+\section{Solution Overview}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=6mm and 9mm,
+  box/.style={draw, rounded corners=2pt, align=center, font=\small, minimum height=9mm, inner sep=4pt},
+  sim/.style={box, fill=blue!6},
+  arch/.style={box, fill=orange!10},
+  post/.style={box, fill=green!8},
+  lbl/.style={font=\footnotesize},
+  >={Stealth[length=2mm]}]
+  \node[sim] (sensor) {Sensor\\{\footnotesize delay $\tau$, noise $\sigma$}};
+  \node[sim, right=of sensor] (ctrl) {AEB controller\\{\footnotesize hybrid automaton}};
+  \node[sim, below=of ctrl] (plant) {Plant\\{\footnotesize friction $\mu$}};
+  \node[sim, below=of sensor] (ped) {Pedestrian\\{\footnotesize speed $v_p$}};
+  \node[draw, dashed, rounded corners, fit=(sensor)(ctrl)(plant)(ped), inner sep=3mm] (S) {};
+  \node[lbl, anchor=south west] at (S.north west) {closed-loop simulator $S$};
+  \node[box, fill=gray!8, left=18mm of S] (search) {Search method\\{\footnotesize random / CMA-ES /}\\{\footnotesize archive mutation /}\\{\footnotesize archive-guided CMA-ES}};
+  \node[box, right=12mm of S] (mon) {STL monitor\\{\footnotesize robustness $\rho$,}\\{\footnotesize score $f$}};
+  \node[arch, below=10mm of S] (archive) {Failure archive\\{\footnotesize 44 categories, one elite each}};
+  \node[post, below=7mm of archive] (post) {After search: counterfactual causes,\\replay and validation};
+  \draw[->] (sensor) -- node[lbl, above] {$m_k$} (ctrl);
+  \draw[->] (ctrl) -- node[lbl, right] {$u_k$} (plant);
+  \draw[->] (plant) -- node[lbl, above] {$d, v$} (ped);
+  \draw[->] (ped) -- (sensor);
+  \draw[->] (search.east |- S.west) -- node[lbl, above] {scenario $x$} (S.west);
+  \draw[->] (S.east) -- node[lbl, above] {trace $\xi_x$} (mon.west |- S.east);
+  \draw[->] (mon.north) -- ++(0,15mm) -| node[lbl, above, pos=0.25] {score $f(x)$} (search.north);
+  \draw[->] (mon.south) |- node[lbl, below, pos=0.75] {category $\kappa(x)$ if $\rho < 0$} (archive.east);
+  \draw[->] (archive.west) -| node[lbl, below, pos=0.25] {elites, novelty, visits} (search.south);
+  \draw[->] (archive) -- (post);
+\end{tikzpicture}
+\caption{Architecture. A search method proposes a scenario $x$; the closed-loop
+simulator produces a trace $\xi_x$; the STL monitor scores it. Failures are filed in
+the archive, which the archive-based methods read when proposing the next scenario.
+Afterwards, archived failures are attributed to causes and validated.}
+\label{fig:arch}
+\end{figure}
+
+Figure~\ref{fig:arch} shows the pipeline. Search methods treat the simulator as a black
+box and interact with it only through scenarios and scores, so all methods share the
+simulator, the scenario bounds, the score and the archive definition. The archive is
+filled by every method, so coverage is measured identically for all of them. Only the
+archive-based methods read it during search.
+
+\paragraph{Assumptions.}
+(A1) One-dimensional longitudinal encounter; point objects; the pedestrian walks ahead
+at constant speed. (A2) Friction scales commanded acceleration linearly, with no tyre
+model or actuator lag; \S\ref{sec:carla} tests this assumption. (A3) The sensor measures range only, with constant delay and
+i.i.d.\ Gaussian noise; speeds are exact. (A4) Requirements are checked on a 10\,s
+horizon at the 0.05\,s samples, with contact also detected within each step.
+
+\paragraph{Constraints.}
+The budget counts simulator calls exactly (100, 300 or 1{,}000 per run), and every
+method receives the same budget. One simulation takes about 1.4\,ms on a laptop CPU,
+which permits 168{,}000 simulations for the final comparison. Every simulation draws
+its noise from its own recorded seed, so every reported failure replays exactly.
+
+%=====================================================================
+\section{Methods}
+
+\subsection{Searching only avoidable scenarios}\label{sec:space}
+
+A scenario whose initial gap is too short for \emph{any} controller to stop does not
+expose a controller defect. We therefore rescale the gap coordinate
+$\tilde d_0 \in [8, 80]$\,m linearly onto $[d_{\min}(x), 80]$, where $d_{\min}$ is
+defined below. With closing speed $c = v_e - v_p$, maximum deceleration
+$a = 8\mu'$, TTC limit $T = 1$\,s and separation limit $s = 2$\,m, let
+\[
+d_{\min} = \frac{c^2}{2a} + \max\!\Bigl(s,\; T w - \frac{w^2}{2a}\Bigr), \qquad w = \min(c, aT),
+\]
+and $d_{\min} = s$ if $c \le 0$.
+
+\begin{proposition}[Avoidability]\label{prop:avoid}
+Consider the continuous-time plant with perfect sensing and any control
+$u(t) \ge -8$ (braking at most $a = 8\mu'$). Some control satisfies
+$\varphi_c \land \varphi_s \land \varphi_T$ if and only if $d_0 \ge d_{\min}$. In
+particular, every scenario in the searched space can be handled by ideal braking from
+$t = 0$.
+\end{proposition}
+\begin{proof}
+Let $\bar u \equiv -8$ until the car stops closing, then track $v = v_p$. Under
+$\bar u$, the closing speed falls linearly from $c$ to $0$. When it equals
+$c' \in (0, c]$ the gap is $g + c'^2/(2a)$, where $g = d_0 - c^2/(2a)$ is the final gap,
+so $\ttc = g/c' + c'/(2a)$. Separation holds iff $g \ge s$. TTC holds iff
+$g \ge \max_{c' \in (0,c]} (Tc' - c'^2/2a)$. The concave function $Tc' - c'^2/2a$
+peaks at $c' = aT$, so the maximum over $(0, c]$ is attained at $w = \min(c, aT)$.
+Together, $\bar u$ satisfies both iff $d_0 \ge d_{\min}$, and then $d \ge g \ge 2 > 0$.
+Conversely, any admissible $u$ gives $v(t) \ge \bar v(t)$ pointwise. Hence the gap is
+no larger and the closing speed no smaller at every $t$, so $d(t) \le \bar d(t)$ and
+$\ttc(t) \le \overline{\ttc}(t)$. If $\bar u$ violates a requirement, every admissible
+$u$ does.
+\end{proof}
+
+Because $d_{\min} \le 73.4 < 80$ over the whole box ($c \le 20$, $\mu' \ge 0.35$), the
+rescaling is always well defined, and no sample is rejected. This bounds what failures
+can mean. A searched scenario fails because the controller acts too late or too weakly
+on delayed, noisy or friction-limited inputs, never because the encounter was
+physically impossible.
+
+\subsection{Severity-aware score}
+
+Once contact occurs, $\rho_c$ is $0$, $\rho_s = -2$ and $\rho = -2$, regardless of
+impact speed, so robustness alone cannot rank collisions. All methods minimize
+\[
+f(x) = \begin{cases} -10 - v_{\mathrm{imp}}(x) & \text{if a collision occurs},\\ \rho(x) & \text{otherwise},\end{cases}
+\]
+where $v_{\mathrm{imp}}$ is the ego speed at first contact (m/s). Since $\rho \ge -2$
+whenever there is no contact, every collision ranks below every non-collision.
+Moreover, $v(t) \le \max(v_e, 15) \le 20$\,m/s, because the cruise law never
+accelerates beyond its 15\,m/s target. Hence $f \in [-30, 0)$ for every failure.
+
+\subsection{Failure archive and coverage}\label{sec:archive}
+
+\begin{definition}[Failure category]
+For a failing scenario,
+\[
+\kappa(x) = (\text{outcome},\ \text{severity bin},\ \text{friction region},\ \text{sensor region}).
+\]
+The outcome is the most severe violated requirement (collision $\succ$ separation $\succ$
+TTC). Severity bins are impact speed in 5\,m/s steps (4 bins), separation shortfall in
+0.5\,m steps (4) and TTC shortfall in 0.1\,s steps (3). Friction is low if
+$\mu < 0.6$. The sensor is degraded if $\tau \ge 0.25$\,s or $\sigma \ge 0.5$\,m. This
+gives $|C| = 11 \times 2 \times 2 = 44$ categories.
+\end{definition}
+
+The archive keeps the most severe scenario (lowest $f$) per category and never stores
+safe outcomes. Coverage $\cov_N$ counts occupied categories. The grid encodes
+\emph{where} a failure occurs, not \emph{why}. Causes are established separately
+(\S\ref{sec:causes}).
+
+\subsection{Search methods}
+
+\paragraph{Random search} samples $X$ uniformly. Since about 35\% of uniform scenarios
+fail, it is a strong diversity baseline.
+
+\paragraph{CMA-ES with stall restarts (baseline).}
+CMA-ES \cite{hansen2001cmaes} (pycma 4.6.0 \cite{pycma}) minimizes $f$ in coordinates
+normalized to $[0,1]^6$, with bounded sampling, $\sigma_0 = 0.2$ and population
+$\lambda = 4 + \lfloor 3\ln 6\rfloor = 9$. A final partial generation is simulated but
+not used for an update. CMA-ES converges to a single region, so it restarts within the
+remaining budget when it stalls. After each generation we smooth the last four
+generation medians with a rolling median. A generation stalls if the smoothed value
+fails to improve on its best since the last restart by a relative $10^{-3}$. The run
+restarts after four consecutive stalls, when all step sizes fall below $10^{-3}$, or
+when a pycma termination criterion fires. A first version compared single generation
+medians and restarted runs that were still converging. We corrected this bug and
+reran all final experiments (\S\ref{sec:threats}).
+
+\paragraph{Archive mutation (diversity-aware search).}
+After 10 uniform samples, each proposal is uniform with probability 0.2. Otherwise it
+perturbs the elite of a uniformly chosen archive category with Gaussian noise of
+standard deviation $0.2$ of each parameter's range, clipped to the bounds. Choosing
+uniformly among \emph{categories} rather than following one incumbent spreads effort
+over failure modes.
+
+\paragraph{Archive-guided CMA-ES.}
+This is the same optimizer as the baseline, with two additions that read the archive.
+\emph{Novelty fitness:} CMA-ES minimizes
+\[
+\tilde f(x) = f(x) - B\cdot\mathbb 1\bigl[\kappa(x) \text{ is a category not yet in the archive}\bigr], \qquad B = 30.
+\] The bonus is paid once per category. \emph{Archive-seeded restarts:}
+when the run stalls, with probability 0.7 the next restart is centred on the elite of
+the least-visited category, with $\sigma = 0.15$; otherwise it restarts at a uniform
+random mean.
+
+\begin{proposition}[Rank dominance of the novelty bonus]\label{prop:rank}
+With $B = 30$, in every generation each sample that reaches a new category is ranked
+strictly above each sample that does not. Among samples of the same kind, the order
+under $f$ is unchanged.
+\end{proposition}
+\begin{proof}
+A new-category sample is a failure, so $f \in [-30, 0)$ and
+$\tilde f = f - 30 \in [-60, -30)$. Any other sample has $\tilde f = f \ge -30$, since
+$f \ge -30$ for collisions and $f \ge -2$ otherwise. Within each group, $\tilde f$
+differs from $f$ by a constant.
+\end{proof}
+
+CMA-ES's update depends on samples only through their ranks, so
+Prop.~\ref{prop:rank} means the mean moves toward samples that open new categories
+whenever a generation contains one, and otherwise follows severity. A bonus smaller
+than the score range does not guarantee this. Bonuses of 5 and 15 gave lower coverage
+on the tuning seeds. With $B = 0$ and seeding disabled, the method reproduces the
+baseline's scenario sequence exactly. This holds by construction and is checked by a
+unit test, so the ablation compares like with like.
+
+\subsection{Counterfactual cause attribution}\label{sec:causes}
+
+Each archived failure is re-simulated with friction restored ($\mu = 1$), delay
+removed ($\tau = 0$), noise removed ($\sigma = 0$), and all three together. If exactly
+one single removal makes it safe, that condition is its cause. If removing friction or
+removing delay each suffices, the label is ``friction + delay''. Any other pattern is
+``other combination''. A failure that persists under ideal conditions is labelled
+``controller''. By Prop.~\ref{prop:avoid} the last label can only arise from the
+control law itself, never from the initial conditions. These are one-at-a-time
+counterfactuals: they identify \emph{sufficient fixes} within the model, not a full
+attribution.
+
+\subsection{Independent check of the simulator}
+
+\begin{proposition}[Closed-form outcome after emergency braking]\label{prop:hand}
+Suppose emergency braking first engages at a sample with true gap $g$ and closing
+speed $c > 0$, and let $a = 8\mu'$. Then the closest gap on that approach is
+$g - c^2/(2a)$ if this is positive. Otherwise contact occurs with ego speed
+$\sqrt{c^2 - 2ag} + v_p$.
+\end{proposition}
+\begin{proof}
+Mode $\mathsf E$ is latched while $v > v_p$, so $u = -8$ and $\ddot d = 8\mu'= a$ until the
+closing speed reaches zero. Since $v = v_p + (\text{closing speed}) \ge v_p$, the car
+does not stop earlier. Constant relative deceleration gives both expressions.
+\end{proof}
+
+Prop.~\ref{prop:hand} uses no simulator code. Agreement between it and the simulator
+therefore checks the integration, the within-step contact detection and the impact
+speeds the search optimizes (\S\ref{sec:validation}).
+
+\subsection{What is guaranteed and what is not}
+
+\begin{remark}[Soundness, not completeness]
+Each reported failure is a concrete trace, replayable from its recorded scenario and
+seed, in which some sample violates $\varphi$. A sample time is a time point, so this
+is also a violation of the continuous-time $\G$ property. Within the model, the
+counterexamples are therefore sound. The converse does not hold. Separation and TTC
+are monitored only at samples, so satisfaction between samples is not proved, and
+finding no failure in a category does not show the category is empty.
+$\cov_N$ is a lower bound on the number of reachable categories.
+\end{remark}
+
+The formal results above (Props.~\ref{prop:avoid}--\ref{prop:hand}) are guarantees
+about the model and the algorithms. Every comparison between methods in
+\S\ref{sec:results} is empirical, and we report it with confidence intervals and
+multiplicity-corrected tests.
+
+\paragraph{Novelty.}
+STL robustness, CMA-ES, MAP-Elites-style archives and novelty search are existing
+techniques. Our contributions are: the avoidable scenario space and its proof; the
+severity-aware score that resolves robustness saturation at contact; the rank-dominant
+novelty bonus for CMA-ES with archive-seeded restarts; the outcome-and-condition
+category grid for AEB; counterfactual cause attribution; and the controlled evaluation
+of all of these.
+
+%=====================================================================
+\section{Implementation}
+
+\paragraph{Software.}
+The system is about 4{,}000 lines of Python 3 using NumPy, pycma 4.6.0 \cite{pycma}
+and Matplotlib. No external simulator is needed. Modules cover the simulator and
+controller, STL monitor, archive, the four search methods, the experiment runner,
+statistics, failure causes, sensitivity, the ablation, replay, an interactive 2D
+viewer, validation and the CARLA replay. A suite of 105 unit tests checks the model against analytic
+cases: stopping distance, contact speed at three time steps, threshold equality and
+zero-noise convergence. It also checks the reproducibility of every method and the
+equivalence of archive-guided CMA-ES with $B = 0$ to the baseline. Final runs record
+the commit and library versions in a manifest.
+
+\paragraph{Technical challenges.}
+(i) \emph{Saturated robustness at contact} made all collisions look equally bad, which
+we solved with the severity-aware score. (ii) \emph{Contact between samples}: a car
+can touch a slower pedestrian and separate again within one 0.05\,s step, so the
+simulator finds the closest approach analytically inside each step and bisects for
+the contact time. (iii) \emph{Trivially unavoidable scenarios} dominated early
+failure counts until we introduced the avoidable rescaling of
+\S\ref{sec:space}. (iv) \emph{Noise overfitting}: when one noise seed was reused for
+a whole run, a search could tune failures to one noise sequence. Each simulation now
+derives its seed from $(\text{run seed}, \text{evaluation index})$ with NumPy's
+\texttt{SeedSequence}. (v) \emph{CARLA}: CARLA \cite{dosovitskiy2017carla} needs an
+NVIDIA GPU under Linux or Windows. Cloud GPUs were out of capacity, so we ran CARLA 0.9.15
+headless under Apptainer on GPU nodes of USC's CARC cluster. Several CARLA defaults
+would have silently corrupted the comparison, and we found each from the traces or the
+video: setting a vehicle's speed directly leaves its gearbox in first gear, which
+engine-brakes at about 8\,m/s$^2$; the default \texttt{lincoln.mkz\_2020} is
+brake-torque limited at about 5\,m/s$^2$ whatever the tyre friction, while its tyres
+allow about 24\,m/s$^2$; an unsteered car drifts out of the pedestrian's line; walker
+physics lags its commanded speed; and the brake pedal response is strongly nonlinear
+(\S\ref{sec:carla}).
+
+%=====================================================================
+\section{Experimental Results}\label{sec:results}
+
+\subsection{Setup}
+
+\paragraph{Methods, budgets, seeds.}
+The four methods of \S4 each run once per seed on seeds 2000--2029 at budgets of
+100, 300 and 1{,}000 simulations, for 168{,}000 simulations in total. Seeds were
+separated by purpose: 0--9, 1000--1029, 3000--3029 and 4000--4029 for development;
+5000--5029 for tuning archive-guided CMA-ES; 6000--6029 for the ablation; 7000--7029
+for sensitivity; 2000--2029 for the final comparison; and 9000--10999 for the safe
+validation cases. Settings were frozen before the final runs. The final seeds were
+used once more to rerun after the stall-rule correction, with no other change.
+
+\paragraph{Metrics.}
+Failure coverage $\cov_N$; worst impact speed per run (km/h, 0 without collision);
+number of violating simulations and collisions; and the index of the first failure.
+Runs without failure would count as $N + 1$; every run failed by its 39th simulation.
+
+\paragraph{Statistics.}
+We report means over 30 seeds with 95\% percentile-bootstrap confidence intervals
+(10{,}000 resamples) \cite{efron1993bootstrap}. Methods are compared in pairs on the
+same seeds. We use two-sided Wilcoxon signed-rank tests \cite{wilcoxon1945}, with
+Holm's correction \cite{holm1979} over all 45 tests in a comparison table, and report
+the rank-biserial correlation $r$ as effect size. The ablation uses a paired
+sign-flip permutation test with Holm correction across arms.
+
+\subsection{Failure coverage and severity}
+
+\begin{table}[t]
+\centering\small
+\caption{Mean failure coverage (distinct categories, out of 44) and mean worst
+impact speed per run, with 95\% bootstrap CIs, over 30 seeds. Bold marks the best
+mean.}
+\label{tab:main}
+\begin{tabular}{lrrr}
+\toprule
+& \multicolumn{3}{c}{Failure coverage} \\
+\cmidrule(lr){2-4}
+Method & 100 sims & 300 sims & 1{,}000 sims \\
+\midrule
+Random & 13.9 [13.0, 14.7] & 21.6 [20.7, 22.5] & 29.1 [28.6, 29.6] \\
+CMA-ES & 11.5 [10.7, 12.3] & 14.5 [13.1, 16.0] & 23.3 [22.1, 24.6] \\
+Archive mutation & \textbf{16.4} [15.6, 17.3] & \textbf{25.3} [24.2, 26.3] & \textbf{33.2} [32.8, 33.6] \\
+Archive-guided CMA-ES & 14.3 [13.1, 15.4] & 20.1 [18.5, 21.8] & 26.4 [25.0, 27.8] \\
+\midrule
+& \multicolumn{3}{c}{Worst impact speed (km/h)} \\
+\cmidrule(lr){2-4}
+Random & 38.1 [37.1, 39.0] & 40.6 [39.9, 41.3] & 42.6 [42.2, 43.0] \\
+CMA-ES & \textbf{44.5} [43.9, 45.0] & \textbf{46.7} [46.3, 47.0] & \textbf{47.6} [47.5, 47.7] \\
+Archive mutation & 42.8 [42.0, 43.6] & 45.1 [44.6, 45.6] & 46.4 [46.1, 46.7] \\
+Archive-guided CMA-ES & 42.2 [41.0, 43.4] & 45.8 [45.4, 46.3] & 47.4 [47.3, 47.5] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{coverage_curve.png}
+\caption{Failure coverage against simulations used, at the three budgets (mean over
+30 seeds, 95\% bootstrap band). ``Diversity-aware'' is the archive mutation search.}
+\label{fig:coverage}
+\end{figure}
+
+Table~\ref{tab:main} and Fig.~\ref{fig:coverage} give the main result. \textbf{Archive
+mutation reaches the most failure categories at every budget}, and its lead over
+random search grows from 2.6 to 4.1 categories. Its curve separates from the others
+after about 20 simulations. \textbf{CMA-ES finds the most severe collisions but the
+fewest categories.} At 1{,}000 simulations, 92\% of its simulations violate a
+requirement (919 of 1{,}000) and 88\% collide. It counts the same few severe
+categories many times. The trade-off between breadth and severity is small for the
+archive methods. Archive mutation is 1.2--1.7\,km/h below CMA-ES in worst impact and
+3.8--4.7\,km/h above random. Archive-guided CMA-ES is within 0.2\,km/h of CMA-ES at
+1{,}000 simulations. Every method finds a first failure quickly: 3.2 simulations on
+average for random and archive mutation, 7.5 for both CMA-ES variants. Failures are
+common, so finding \emph{a} failure is easy. Finding \emph{different} failures is what
+separates the methods.
+
+\begin{table}[t]
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\caption{Paired differences in coverage (categories) and worst impact (km/h), with
+95\% bootstrap CI and Holm-adjusted Wilcoxon $p$ (45 tests per family). Top: archive
+mutation minus each other method. Bottom: the same optimizer with and without the
+archive.}
+\label{tab:paired}
+\begin{tabular}{llrrrr}
+\toprule
+Comparison & $N$ & $\Delta$ coverage [95\% CI] & $p_{\mathrm{Holm}}$ & $r$ & $\Delta$ impact [95\% CI] \\
+\midrule
+Arch.\ mutation $-$ random & 100 & $+2.6$ [$+1.4$, $+3.7$] & 0.008 & 0.77 & $+4.7$ [$+3.6$, $+5.9$] \\
+& 1000 & $+4.1$ [$+3.5$, $+4.8$] & $<10^{-4}$ & 1.00 & $+3.8$ [$+3.3$, $+4.3$] \\
+Arch.\ mutation $-$ CMA-ES & 100 & $+4.9$ [$+3.7$, $+6.1$] & $<10^{-3}$ & 0.95 & $-1.7$ [$-2.5$, $-0.8$] \\
+& 1000 & $+9.9$ [$+8.6$, $+11.2$] & $<10^{-4}$ & 1.00 & $-1.2$ [$-1.5$, $-0.8$] \\
+Arch.\ mutation $-$ arch.\ CMA-ES & 100 & $+2.1$ [$+0.7$, $+3.6$] & 0.16 & 0.52 & $+0.6$ [$-0.6$, $+1.9$] \\
+& 1000 & $+6.8$ [$+5.4$, $+8.2$] & $<10^{-4}$ & 1.00 & $-1.0$ [$-1.4$, $-0.7$] \\
+\midrule
+Arch.\ CMA-ES $-$ CMA-ES & 100 & $+2.8$ [$+1.8$, $+3.8$] & 0.002 & 0.90 & $-2.3$ [$-3.5$, $-1.2$] \\
+& 300 & $+5.6$ [$+4.0$, $+7.3$] & $<10^{-3}$ & 0.96 & $-0.8$ [$-1.2$, $-0.4$] \\
+& 1000 & $+3.1$ [$+1.3$, $+4.9$] & 0.040 & 0.65 & $-0.1$ [$-0.3$, $+0.0$] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:paired} confirms these differences on paired seeds. Every coverage
+advantage of archive mutation survives Holm correction, except against archive-guided
+CMA-ES at 100 simulations ($p = 0.16$, although the CI excludes zero). \textbf{Holding
+the optimizer fixed, the archive helps at every budget}: archive-guided CMA-ES gains
+2.8--5.6 categories over CMA-ES, all significant. Its severity cost shrinks from
+2.3\,km/h to an insignificant 0.1\,km/h as the budget grows. The gain peaks at 300
+simulations and narrows at 1{,}000. There, the baseline's own stall restarts have had
+time to visit more regions (14.5 $\to$ 23.3 categories).
+
+\subsection{Ablation: which part of the archive helps}
+
+\begin{table}[t]
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\caption{Ablation on seeds 6000--6029: mean coverage, and paired difference against
+CMA-ES with stall restarts [95\% CI], Holm-corrected permutation $p$. Per-simulation
+noise seeds.}
+\label{tab:ablation}
+\begin{tabular}{lrlrl}
+\toprule
+& \multicolumn{2}{c}{100 simulations} & \multicolumn{2}{c}{300 simulations} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Arm & Cov. & $\Delta$ vs.\ baseline & Cov. & $\Delta$ vs.\ baseline \\
+\midrule
+CMA-ES, no stall restarts & 11.4 & $-0.2$ [$-0.5$, $+0.0$], $p = 1$ & 12.0 & $-2.9$ [$-4.4$, $-1.5$], $p < 0.001$ \\
+CMA-ES with stall restarts (baseline) & 11.5 & -- & 14.8 & -- \\
+\quad + novelty fitness & 13.9 & $+2.3$ [$+1.0$, $+3.7$], $p = 0.007$ & 19.1 & $+4.2$ [$+1.8$, $+6.6$], $p = 0.007$ \\
+\quad + archive-seeded restarts & 11.5 & $-0.0$ [$-0.3$, $+0.2$], $p = 1$ & 14.5 & $-0.3$ [$-1.8$, $+1.0$], $p = 0.72$ \\
+\quad + both (archive-guided CMA-ES) & 13.8 & $+2.2$ [$+0.6$, $+3.9$], $p = 0.047$ & 18.0 & $+3.2$ [$+0.7$, $+5.7$], $p = 0.044$ \\
+\midrule
+Random (reference) & 14.0 & $+2.5$ [$+1.3$, $+3.6$] & 21.8 & $+7.0$ [$+5.8$, $+8.2$] \\
+Archive mutation (reference) & 15.9 & $+4.4$ [$+3.2$, $+5.5$] & 26.1 & $+11.2$ [$+9.9$, $+12.5$] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:ablation} separates the components. Three conclusions follow.
+\begin{itemize}
+  \item \textbf{The novelty fitness carries the whole archive effect.} It raises
+        coverage by 2.3 and 4.2 categories at the two budgets.
+  \item \textbf{Archive-seeded restarts add nothing measurable.} At 100 simulations
+        restarts are rare (0.1 per run), so they can hardly matter. At 300 they still
+        do not help, and they slightly dilute the novelty effect when combined
+        (18.0 vs.\ 19.1).
+  \item \textbf{Stall restarts are worth 2.9 categories at 300 simulations}, the
+        stage at which plain CMA-ES has converged.
+\end{itemize}
+The noise protocol does not change these conclusions. With one noise seed per run,
+the combined arm gains $+2.9$ categories at 100 simulations ($p = 0.003$). Between
+94\% and 97\% of archived failures in every arm still fail when re-simulated with
+five fresh noise seeds, so the failures are not artefacts of one noise draw.
+
+\subsection{Failure causes}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\linewidth]{cause_breakdown.png}
+\caption{Counterfactual causes of the 3{,}363 archived failure categories at
+1{,}000 simulations, per method and per failure type. ``Diversity-aware'' is archive
+mutation. No failure is attributed to the controller alone.}
+\label{fig:causes}
+\end{figure}
+
+Figure~\ref{fig:causes} shows the cause labels of all 3{,}363 archived failures at
+1{,}000 simulations.
+\begin{itemize}
+  \item \textbf{Low friction dominates.} It is the sole cause of 47\% of failure
+        categories and of 81\% of collision categories. This share depends on
+        assumption (A2); in CARLA most friction-driven failures do not reproduce
+        (\S\ref{sec:carla}).
+  \item \textbf{Separation and TTC violations usually have two sufficient fixes.} For
+        60\% and 71\% of them respectively, removing \emph{either} friction loss
+        \emph{or} delay suffices. Delay alone causes 14\% of TTC violations.
+  \item \textbf{Sensor noise alone caused a single failure} out of 3{,}363. Noise is
+        independent across samples and braking latches once triggered, so an
+        occasional low reading brakes early, and a high reading delays braking by
+        about one sample. The ``missed detection'' mode is essentially absent from
+        this model.
+  \item \textbf{No failure is attributed to the controller alone.} By
+        Prop.~\ref{prop:avoid}, ideal braking could handle every searched scenario,
+        and the counterfactual shows the controller does so once conditions are ideal.
+\end{itemize}
+The methods find nearly the same mix of causes, within about 6 percentage points of
+the overall shares. The archive changes \emph{how many} distinct failures are found,
+not \emph{which kind}.
+
+\subsection{Sensitivity to modelling choices}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{sensitivity.png}
+\caption{Coverage (top) and paired archive gain (bottom) when the TTC limit, brake
+resume distance or time step is varied one at a time; seeds 7000--7029, 100
+simulations, 95\% bootstrap intervals. The dashed line marks the default.}
+\label{fig:sens}
+\end{figure}
+
+The TTC limit, resume distance and time step are modelling choices, not properties of
+the system. Varying each one (Fig.~\ref{fig:sens}) leaves the archive gain's CI above
+zero in 27 of 28 setting--comparison pairs. The exception is archive-guided CMA-ES at
+a TTC limit of 0.5\,s, where the CI just touches zero. A stricter limit produces fewer
+distinct TTC categories to spread over. Archive mutation remains the best method in
+every configuration. The resume distance changes no outcome of random or archive-mutation runs, because
+failures occur on the first approach before braking would release. Refining
+$\Delta t$ from 0.05 to 0.01\,s changes mean coverage by at most 0.6 categories.
+Part of that change comes from the noise realization, which depends on $\Delta t$, so
+this is evidence of adequate resolution, not a convergence proof.
+
+\subsection{Validation of representative failures}\label{sec:validation}
+
+\begin{table}[t]
+\centering\small\setlength{\tabcolsep}{4pt}
+\caption{Representative failures: the most severe archived failure for each
+(outcome, cause) pair, covering 97\% of the 3{,}363 archived failures. ``Removed'' is
+the outcome with the cause removed. Parameters are ego speed, initial gap, friction,
+delay and noise.}
+\label{tab:validation}
+\begin{tabular}{llllll}
+\toprule
+& Outcome & Cause & $v_e$, $d_0$, $\mu$, $\tau$, $\sigma$ & As found & Removed \\
+\midrule
+F1 & Collision & Friction & 72\,km/h, 59.7\,m, 0.35, 0.50\,s, 0.82\,m & 48.2\,km/h impact & 6.6\,m gap \\
+F2 & Collision & Delay & 64\,km/h, 25.9\,m, 0.75, 0.45\,s, 0.28\,m & 19.8\,km/h impact & 3.5\,m gap \\
+F3 & Collision & Fric.\ + delay & 43\,km/h, 46.8\,m, 0.42, 0.38\,s, 0.09\,m & 18.0\,km/h impact & 8.0\,m gap \\
+F4 & Collision & Other & 72\,km/h, 35.5\,m, 0.62, 0.50\,s, 0.72\,m & 39.4\,km/h impact & 7.5\,m gap \\
+F5 & Separation & Friction & 66\,km/h, 78.3\,m, 0.52, 0.11\,s, 0.58\,m & 0.00\,m gap & 8.6\,m gap \\
+F6 & Separation & Fric.\ + delay & 43\,km/h, 77.1\,m, 0.50, 0.25\,s, 0.42\,m & 0.00\,m gap & 8.4\,m gap \\
+F7 & Separation & Delay & 60\,km/h, 24.9\,m, 0.79, 0.42\,s, 0.44\,m & 0.01\,m gap & 4.0\,m gap \\
+F8 & TTC & Fric.\ + delay & 68\,km/h, 31.8\,m, 0.91, 0.33\,s, 0.13\,m & TTC 0.75\,s & TTC 1.00\,s \\
+F9 & TTC & Delay & 68\,km/h, 34.8\,m, 1.00, 0.47\,s, 0.25\,m & TTC 0.71\,s & TTC 1.35\,s \\
+F10 & TTC & Noise & 72\,km/h, 28.4\,m, 0.95, 0.31\,s, 0.86\,m & TTC 0.78\,s & TTC 1.05\,s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+We checked ten representative failures (Table~\ref{tab:validation}) and three safe
+near misses (closest gaps 2.03, 2.52 and 4.92\,m).
+\begin{itemize}
+  \item \textbf{Replay.} All ten replay exactly from their recorded seeds, as do all
+        3{,}363 archived failures.
+  \item \textbf{Cause removal.} All ten become safe when their cause is removed.
+  \item \textbf{Independent kinematics.} In all 13 cases the closed form of
+        Prop.~\ref{prop:hand} agrees with the simulator: impact speeds to
+        floating-point precision, closest gaps to within 2\,mm.
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.62\linewidth]{demo_F2.png}\hfill
+\includegraphics[width=0.36\linewidth]{case_F2.png}
+\caption{Case F2, a collision caused by sensor delay alone. Left: demo video frame at
+contact. Top road: as found. Bottom road: delay removed. The car is coloured by
+controller mode; the red ring marks where the sensor places the pedestrian, 0.45\,s
+behind reality. Right: gap, speed and command over time. Without delay, emergency
+braking starts 0.65\,s earlier at the same deceleration, and the car stops 3.5\,m short.}
+\label{fig:demo}
+\end{figure}
+
+The closed form also explains the two main mechanisms.
+\begin{itemize}
+  \item \textbf{Low friction makes braking too weak, not too late.} In F1, F3, F5 and
+        F6, emergency braking starts when the gap is 9--16\,m. At
+        $\mu = 0.35$--$0.52$ it delivers only 2.8--4.2\,m/s$^2$, and from there the
+        closed form shows contact or a gap of about 0\,m is unavoidable. With full
+        friction the same controller never enters emergency mode; its 4\,m/s$^2$
+        warning brake alone keeps 6.6--8.6\,m. The fixed TTC thresholds encode a
+        dry-road assumption.
+  \item \textbf{Delay makes braking too late, not too weak.} In F2, F7 and F9,
+        emergency braking starts 0.55--0.70\,s later than without delay, at the same
+        deceleration. At onset the sensed gap exceeds the true gap by 5.4--6.3\,m,
+        about the closing speed times $\tau$ (Fig.~\ref{fig:demo}).
+\end{itemize}
+The TTC violations are the mild end: in F8--F10 the gap stays above 2\,m, and the
+counterfactuals of F8 and F10 meet the TTC limit with at most 0.05\,s to spare.
+
+The closed form and the simulator differed in only two runs, the cause-removed
+versions of F4 and S1. There the simulator's closest gap was 0.4--0.9\,m smaller.
+These runs approach twice: the car stops about 8\,m short, the walking pedestrian
+reopens the gap beyond $d_{\mathrm{res}}$, braking releases, and the car closes in
+again. On the first approach the two agree to within 2\,mm. Both runs are safe, but the
+stop-and-go behaviour is a real property of the latched controller.
+
+\subsection{Replay in CARLA}\label{sec:carla}
+
+The checks above validate the simulator against its own assumptions. To test the
+assumptions themselves, we replayed all 13 cases, as found and with the cause removed,
+in CARLA 0.9.15. This step replaces the vehicle dynamics only; perception stays our
+model. The ego vehicle and a walker share a straight lane of Town04.
+Our controller and our sensor model, with the saved delay, noise and noise seed, read
+the ground-truth gap from the actor positions, so the controller sees exactly the
+sensor readings it saw in our simulator. CARLA runs synchronously at our 0.05\,s step.
+Each run holds the car at its initial speed for 2\,s in a fixed top gear, so coasting
+loses about 0.5\,m/s$^2$. A lane-keeping steering controller holds the car on the
+pedestrian's line (largest offset over all 26 runs: 0.01\,m), and the pedestrian is
+moved kinematically at exactly its saved speed, because CARLA's walker physics lagged
+the commanded speed for several seconds.
+
+\paragraph{Calibration and braking.}
+We scaled the default vehicle's brake torque by 6 so the tyres, not the brakes, limit
+deceleration, and set tyre friction to $1.306\,\mu$ so the friction limit is $\mu g$.
+Measured full-brake decelerations were 9.99, 7.35, 4.73 and 3.17\,m/s$^2$ at
+$\mu = 1, 0.75, 0.5, 0.35$, against $\mu g$ = 9.81, 7.36, 4.91 and 3.43. Our model's
+emergency braking is $8\mu$ = 8.0, 6.0, 4.0 and 2.8. CARLA's brake pedal response is
+strongly nonlinear (0.12 gives 5.7\,m/s$^2$, 0.13 gives 8.2), so the commanded
+deceleration is mapped through a measured pedal table, with feedback on a speed
+reference that integrates the command. In the replay runs the 4\,m/s$^2$ warning brake
+achieved 3.7--4.0\,m/s$^2$ whenever it lasted more than a second, and the 8\,m/s$^2$
+emergency brake achieved 8.0 on dry roads and the friction limit $\mu g$ otherwise,
+except two runs at $\mu \approx 0.9$ that reached 8.8--9.1.
+
+\begin{table}[t]
+\centering\small\setlength{\tabcolsep}{5pt}
+\caption{The validation cases in our simulator and in CARLA (as found). ``Sep.'' and
+``TTC'' give the closest gap and minimum TTC of separation and TTC violations.}
+\label{tab:carla}
+\begin{tabular}{lllll}
+\toprule
+Case & Cause & Our simulator & CARLA & Same outcome \\
+\midrule
+F1 & Friction & Collision, 48.2\,km/h & Sep., 1.38\,m & failure, milder \\
+F2 & Delay & Collision, 19.8\,km/h & Sep., 1.96\,m & failure, milder \\
+F3 & Fric.\ + delay & Collision, 18.0\,km/h & Safe, 6.32\,m & no \\
+F4 & Other & Collision, 39.4\,km/h & Collision, 18.9\,km/h & yes \\
+F5 & Friction & Sep., 0.00\,m & Safe, 7.90\,m & no \\
+F6 & Fric.\ + delay & Sep., 0.00\,m & Safe, 6.93\,m & no \\
+F7 & Delay & Sep., 0.01\,m & TTC, 0.84\,s & failure, milder \\
+F8 & Fric.\ + delay & TTC, 0.75\,s & TTC, 0.99\,s & yes \\
+F9 & Delay & TTC, 0.71\,s & Sep., 1.20\,m & failure, more severe \\
+F10 & Noise & TTC, 0.78\,s & TTC, 0.94\,s & yes \\
+S1--S3 & -- & Safe & Safe & yes \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{carla_compare.png}
+\caption{Our simulator against CARLA for a failure that persists (F2, sensor delay)
+and one that disappears (F5, low friction). Top: true gap. Bottom: deceleration (our
+simulator's command; CARLA's measured value). In F2 both start emergency braking at the
+same moment, late because of the delay, but CARLA brakes at the friction limit
+$\mu g = 7.3$\,m/s$^2$ rather than $8\mu = 6.0$, so the collision becomes a 2.0\,m near
+miss. In F5 both agree while cruising; once the warning brake engages, CARLA delivers
+the full 4\,m/s$^2$, below the friction limit $\mu g = 5.1$, while our model delivers
+$4\mu = 2.1$.}
+\label{fig:carla}
+\end{figure}
+
+Table~\ref{tab:carla} and Fig.~\ref{fig:carla} give the results. Seven of the ten
+failures still violate a requirement in CARLA, three with the same outcome type, and the
+three safe cases stay safe. With the cause removed, nine of the ten become safe in CARLA
+as well; F8 reaches a minimum TTC of 0.91\,s, where our simulator gives exactly 1.00\,s.
+\begin{itemize}
+  \item \textbf{Delay- and noise-driven failures persist.} F2, F7, F9 and F10 all still
+        violate a requirement in CARLA. The mechanism, braking that starts late because
+        the sensed gap lags the true gap, belongs to the controller and sensor, not to
+        the vehicle model. Severity is model-dependent: F2's collision becomes a 2.0\,m
+        near miss because CARLA's emergency braking at $\mu = 0.75$ reaches $\mu g$
+        rather than $8\mu$, while F9 becomes more severe.
+  \item \textbf{Most friction-driven failures do not.} F3, F5 and F6 become safe and
+        F1 drops from a 48\,km/h collision to a 1.4\,m near miss. Assumption (A2)
+        scales \emph{every} command by $\mu$, so on a slippery road our warning brake is
+        weakened too. Real tyres only cap deceleration at about $\mu g$, so a 4\,m/s$^2$
+        warning brake is unaffected whenever $\mu \geq 0.41$. In F1 ($\mu = 0.35$) the
+        cap of 3.4\,m/s$^2$ is below even the warning brake, and a violation remains.
+\end{itemize}
+The controller's dry-road thresholds are therefore a weakness only when $\mu g$ falls
+below the deceleration it commands, and the 47\% friction share of
+\S\ref{sec:results} overstates it. A saturating friction model,
+$\dot v = \max(u, -\mu g)$ while braking, is a one-line change to the simulator; we have
+not rerun the search with it. These results cover vehicle dynamics only: sensing is
+still our model on the ground-truth gap, one vehicle was used, tyre friction was
+calibrated by a single scale factor, and braking tracked its commands to within about
+10\%.
+
+Getting a trustworthy comparison took four iterations, and each problem was visible
+only in the traces or the video: engine braking from a gearbox left in first gear,
+brakes too weak for any friction to matter, the car drifting out of the pedestrian's
+line, the walker lagging its commanded speed, and a nonlinear brake pedal. An earlier
+run, before the last three were fixed, appeared to match F2's impact speed to
+0.1\,km/h; that agreement was a coincidence of a walker that barely moved.
+
+\subsection{Discussion}\label{sec:discussion}
+
+\paragraph{Supported by evidence.}
+\begin{itemize}
+  \item Archive-based search discovers more distinct AEB failure categories than both
+        random and robustness-guided search under equal budgets. This holds at every
+        budget, survives multiplicity correction, and is stable across the modelling
+        choices we varied.
+  \item The archive's benefit is not tied to one optimizer. It improves CMA-ES as well
+        as mutation search, and its effect on CMA-ES comes from the novelty fitness.
+  \item The breadth costs at most 2.3\,km/h of worst-case severity (mean worst impact).
+  \item Within the model, failures are explained by two mechanisms that need
+        different fixes. Low friction needs friction-aware thresholds or friction
+        estimation. Delay needs latency compensation, for example subtracting the
+        closing speed times the delay from the measured gap.
+  \item The delay mechanism survives a change of vehicle model: every delay- or
+        noise-driven failure still violates a requirement in CARLA, although how
+        severely depends on the vehicle model.
+\end{itemize}
+
+\paragraph{Unexpected findings.}
+Archive-guided CMA-ES does not beat \emph{random} search at 300 or 1{,}000
+simulations (20.1 vs.\ 21.6 and 26.4 vs.\ 29.1). About 35\% of uniform scenarios fail
+and the categories are spread over the space, so uniform sampling is already a strong
+diversity strategy. CMA-ES's covariance contraction works against coverage, and the
+novelty bonus only partly offsets it. Archive mutation, which never contracts, is the
+better fit for this failure-dense problem. We expect the ranking could reverse where
+failures are rare and an objective gradient is needed to find any; we did not test
+this. Second, the near-absence of noise-only failures is a property of our i.i.d.\
+noise model (A3), not evidence that perception noise is harmless. Third, and most
+consequential, the dominant cause in our model, low friction, is largely produced by
+assumption (A2): with tyres that cap rather than scale deceleration, three of four
+friction-driven failures disappear (\S\ref{sec:carla}). The search found these
+failures correctly; they are failures of the model as much as of the controller. This
+is the kind of result a diverse failure archive makes visible, because each category
+can be checked against a higher-fidelity simulator on its own.
+
+\paragraph{Limitations and threats to validity.}\label{sec:threats}
+\begin{itemize}
+  \item \emph{Fidelity.} The one-dimensional point model omits lateral pedestrian
+        motion, occlusion, tyre dynamics and actuator lag (A1--A3). Real brakes need a
+        few tenths of a second to build deceleration, which would worsen the marginal
+        TTC failures.
+  \item \emph{External validation is partial.} Prop.~\ref{prop:hand} shares the model's
+        assumptions, so it catches implementation errors but not modelling errors. The
+        CARLA replay tests vehicle dynamics for 13 cases with one vehicle, ground-truth
+        sensing and a single tyre-friction scale factor; it does not test perception,
+        and nothing was tested on a real vehicle.
+  \item \emph{Category grid.} Coverage depends on the category grid, which was fixed
+        before the final runs and is identical for all methods.
+  \item \emph{Cause labels.} The cause labels are one-at-a-time counterfactuals.
+  \item \emph{Seed reuse.} The final seeds were reused once to rerun after the
+        stall-rule bug fix, so they are not strictly untouched. No setting was tuned
+        on them.
+  \item \emph{Reproducibility of CMA-ES paths.} CMA-ES search paths can differ across
+        platforms or numerical backends because of floating-point differences, although
+        every saved failure replays exactly.
+\end{itemize}
+
+%=====================================================================
+\section{Conclusion}
+
+We formulated AEB falsification as covering distinct failure categories rather than
+finding one worst counterexample. We proved that the searched scenarios are all
+avoidable, so every failure reflects the controller and its degraded inputs. We
+designed a novelty bonus that provably redirects CMA-ES toward unexplored categories.
+On 30 seeds and three budgets, archive mutation search found the most failure
+categories (up to 33.2 of 44), 4.1 more than random and 9.9 more than CMA-ES, while
+staying within 2\,km/h of CMA-ES in worst-case severity. Adding the archive to CMA-ES
+raised its coverage by 2.8--5.6 categories, entirely through the novelty fitness.
+Counterfactual re-simulation showed that failures come from two mechanisms, braking
+too weakly on low friction and braking too late under delay. A closed-form check
+confirmed the simulator's numbers on every representative case. Replaying the
+representatives in CARLA showed that delay-driven failures persist under a real
+vehicle model, while most friction-driven failures stem from our linear friction
+assumption.
+
+The key challenge was making ``more failures'' meaningful. That required avoidable
+scenarios, a score that separates collision severities, and categories tied to
+operating conditions, so that two failures in different categories genuinely differ.
+The next steps follow from the CARLA results: adopt a saturating friction model and
+rerun the search, replace ground-truth sensing in CARLA with its radar to test
+perception, and re-run the falsifier on a latency-compensated controller to check
+which failure categories disappear.
+
+%=====================================================================
+\begin{thebibliography}{99}\small
+
+\bibitem{annpureddy2011staliro} Y.~Annpureddy, C.~Liu, G.~Fainekos, S.~Sankaranarayanan.
+S-TaLiRo: A tool for temporal logic falsification for hybrid systems. \emph{TACAS}, 2011.
+
+\bibitem{auger2005ipop} A.~Auger, N.~Hansen. A restart CMA evolution strategy with
+increasing population size. \emph{IEEE Congress on Evolutionary Computation}, 2005.
+
+\bibitem{abdessalem2016ase} R.~Ben~Abdessalem, S.~Nejati, L.~C.~Briand, T.~Stifter.
+Testing advanced driver assistance systems using multi-objective search and neural
+networks. \emph{ASE}, 2016.
+
+\bibitem{abdessalem2018icse} R.~Ben~Abdessalem, S.~Nejati, L.~C.~Briand, T.~Stifter.
+Testing vision-based control systems using learnable evolutionary algorithms.
+\emph{ICSE}, 2018.
+
+\bibitem{corso2021survey} A.~Corso, R.~J.~Moss, M.~Koren, R.~Lee, M.~J.~Kochenderfer.
+A survey of algorithms for black-box safety validation of cyber-physical systems.
+\emph{Journal of Artificial Intelligence Research} 72, 2021.
+
+\bibitem{deshmukh2017bo} J.~Deshmukh, M.~Horvat, X.~Jin, R.~Majumdar, V.~S.~Prabhu.
+Testing cyber-physical systems through Bayesian optimization. \emph{ACM Transactions on
+Embedded Computing Systems} 16(5s), 2017.
+
+\bibitem{donze2010breach} A.~Donz\'e. Breach, a toolbox for verification and parameter
+synthesis of hybrid systems. \emph{CAV}, 2010.
+
+\bibitem{donze2010robust} A.~Donz\'e, O.~Maler. Robust satisfaction of temporal logic
+over real-valued signals. \emph{FORMATS}, 2010.
+
+\bibitem{dosovitskiy2017carla} A.~Dosovitskiy, G.~Ros, F.~Codevilla, A.~L\'opez,
+V.~Koltun. CARLA: An open urban driving simulator. \emph{Conference on Robot Learning}, 2017.
+
+\bibitem{dreossi2019verifai} T.~Dreossi, D.~J.~Fremont, S.~Ghosh, E.~Kim,
+H.~Ravanbakhsh, M.~Vazquez-Chanlatte, S.~A.~Seshia. VerifAI: A toolkit for the formal
+design and analysis of artificial intelligence-based systems. \emph{CAV}, 2019.
+
+\bibitem{efron1993bootstrap} B.~Efron, R.~J.~Tibshirani. \emph{An Introduction to the
+Bootstrap}. Chapman \& Hall, 1993.
+
+\bibitem{fainekos2009robustness} G.~E.~Fainekos, G.~J.~Pappas. Robustness of temporal
+logic specifications for continuous-time signals. \emph{Theoretical Computer Science}
+410(42), 2009.
+
+\bibitem{fontaine2020cmame} M.~C.~Fontaine, J.~Togelius, S.~Nikolaidis, A.~K.~Hoover.
+Covariance matrix adaptation for the rapid illumination of behavior space.
+\emph{GECCO}, 2020.
+
+\bibitem{fremont2019scenic} D.~J.~Fremont, T.~Dreossi, S.~Ghosh, X.~Yue,
+A.~L.~Sangiovanni-Vincentelli, S.~A.~Seshia. Scenic: A language for scenario
+specification and scene generation. \emph{PLDI}, 2019.
+
+\bibitem{fremont2020track} D.~J.~Fremont, E.~Kim, Y.~V.~Pant, S.~A.~Seshia, et al.
+Formal scenario-based testing of autonomous vehicles: From simulation to the real
+world. \emph{IEEE ITSC}, 2020.
+
+\bibitem{gambi2019asfault} A.~Gambi, M.~Mueller, G.~Fraser. Automatically testing
+self-driving cars with search-based procedural content generation. \emph{ISSTA}, 2019.
+
+\bibitem{hansen2001cmaes} N.~Hansen, A.~Ostermeier. Completely derandomized
+self-adaptation in evolution strategies. \emph{Evolutionary Computation} 9(2), 2001.
+
+\bibitem{pycma} N.~Hansen, Y.~Akimoto, P.~Baudis. CMA-ES/pycma (Python implementation
+of CMA-ES), version 4.6.0. Software, \url{https://github.com/CMA-ES/pycma}.
+
+\bibitem{holm1979} S.~Holm. A simple sequentially rejective multiple test procedure.
+\emph{Scandinavian Journal of Statistics} 6(2), 1979.
+
+\bibitem{koren2018ast} M.~Koren, S.~Alsaif, R.~Lee, M.~J.~Kochenderfer. Adaptive
+stress testing for autonomous vehicles. \emph{IEEE Intelligent Vehicles Symposium}, 2018.
+
+\bibitem{lehman2011novelty} J.~Lehman, K.~O.~Stanley. Abandoning objectives: Evolution
+through the search for novelty alone. \emph{Evolutionary Computation} 19(2), 2011.
+
+\bibitem{maler2004stl} O.~Maler, D.~Ni\v{c}kovi\'c. Monitoring temporal properties of
+continuous signals. \emph{FORMATS/FTRTFT}, 2004.
+
+\bibitem{mouret2015mapelites} J.-B.~Mouret, J.~Clune. Illuminating search spaces by
+mapping elites. arXiv:1504.04909, 2015.
+
+\bibitem{riccio2020deepjanus} V.~Riccio, P.~Tonella. Model-based exploration of the
+frontier of behaviours for deep learning system testing. \emph{ESEC/FSE}, 2020.
+
+\bibitem{wilcoxon1945} F.~Wilcoxon. Individual comparisons by ranking methods.
+\emph{Biometrics Bulletin} 1(6), 1945.
+
+\bibitem{zhang2018mcts} Z.~Zhang, G.~Ernst, S.~Sedwards, P.~Arcaini, I.~Hasuo.
+Two-layered falsification of hybrid systems guided by Monte Carlo tree search.
+\emph{IEEE Transactions on CAD of Integrated Circuits and Systems} 37(11), 2018.
+
+\bibitem{zohdinasab2021deephyperion} T.~Zohdinasab, V.~Riccio, A.~Gambi, P.~Tonella.
+DeepHyperion: Exploring the feature space of deep learning-based systems through
+illumination search. \emph{ISSTA}, 2021.
+
+\end{thebibliography}
+
+%=====================================================================
+\appendix
+\section{Reproduction}
+
+All experiments regenerate from the repository root after \texttt{pip install -r
+requirements.txt}. Each command below is \texttt{python -m aeb\_falsification.}\emph{module}:
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+Output & Module and arguments \\
+\midrule
+Final runs, statistics, causes, sensitivity & \texttt{final\_results} \\
+Ablation (budget 100, both noise modes) & \texttt{ablation -{}-noise per\_evaluation fixed} \\
+Ablation (budget 300) & \texttt{ablation -{}-budget 300} \\
+Validation cases and demo video & \texttt{validation\_demo} \\
+Replay check of saved failures & \texttt{replay <failures.json>} \\
+CARLA replay (needs a CARLA 0.9.15 server) & \texttt{carla\_replay -{}-port <port>} \\
+\bottomrule
+\end{tabular}
+\end{center}
+The 105 unit tests run with \texttt{python -m unittest discover -s tests}. The CARLA
+results are in \url{experiment_results/carla_replay/}, including chase-camera videos of
+F1, F2 and F5.
+The final runs were produced at commit \texttt{bbb73d2} with pycma 4.6.0, NumPy 2.5.5
+and Matplotlib 3.11.2 (\url{experiment_results/final/manifest.json}). The demo
+video is \url{experiment_results/validation_demo/demo.mp4}, and an interactive
+2D viewer of 37 simulated trajectories is in \url{viewer/index.html}.
+
+\end{document}

@@ -97,4 +97,4 @@ python -m aeb_falsification.visual_replay \
 
 ## Scope
 
-The simulator, search methods, archive, experiments, replay, analysis, and interactive 2D viewer are implemented. CARLA integration is optional future work.
+The simulator, search methods, archive, experiments, replay, analysis, and interactive 2D viewer are implemented. The validation cases were also replayed in CARLA 0.9.15 with calibrated vehicle dynamics ([results](experiment_results/carla_replay/results.md)): every delay- or noise-driven failure still violates a requirement (with different severity), while three of the four friction-driven failures become safe, because our simulator scales every brake command by friction instead of capping deceleration at μ·g. Rerun with `python -m aeb_falsification.carla_replay --port <port>` against a CARLA server.
